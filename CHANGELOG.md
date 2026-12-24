@@ -83,6 +83,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Cleared the dependency findings that failed OSV-Scanner on `main` and the
+  `npm audit --audit-level=high --omit=dev` CI gate on every pull request.
+  `ws` is the only production package affected; the rest are dev-only.
+  Overrides: `ws` 8.21.1 -> 8.23.0 (GHSA-37g9-w4hg-h9qr, reached through
+  `@twurple/eventsub-ws`), `postcss-selector-parser` 7.1.6 -> 7.1.8
+  (GHSA-67xj-gfww-g738), and a new `tar` 8.0.2 pin (23 advisories; the 7.x
+  line has no fix for 21 of them). `tar` is reached only through
+  `@jazzer.js/fuzzer` -> `cmake-js`, whose range stops at 7.x. The fuzzer
+  loads its prebuilt binary, so `cmake-js` never calls `tar` here.
+  Dev dependencies: `eslint` 10.11.0 -> 10.15.0 and `typescript-eslint`
+  8.71.0 -> 8.73.0, the lowest releases that accept `minimatch` 11
+  (GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249). Lockfile only: `cross-spawn`
+  7.0.6 -> 7.1.2, `semver` 6.3.1 -> 6.3.2 and 7.8.5 -> 7.8.6, `vite`
+  8.3.3 -> 8.4.4. Verified: OSV-Scanner 2.8.1 and `npm audit` report no
+  findings; typecheck, lint, `lint:site`, `npm test` (684/684), build, and a
+  short fuzz run pass.
+
 - Resolved OpenSSF Scorecard supply chain and permissions findings: pinned
   the `node:24-alpine` Docker base image to its multi-architecture digest in
   both build and runtime stages, replaced unpinned `pip install` in the
