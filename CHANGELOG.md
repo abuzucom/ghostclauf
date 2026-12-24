@@ -83,20 +83,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Moved the pull request reviewers to `abuzucom/agents-personas` v1.6.2.
-  `abuzucom/euler` and `abuzucom/foucault` no longer resolve, so
-  `quality-review-pr.yml` failed at startup and `security-review-pr.yml`
-  failed its `abuzucom/foucault` checkout on every pull request since
-  2026-12-03. Both workflows now call the persona wrappers
-  (`euler-quality-review.yml`, `foucault-security-review.yml`) with the
-  `uses:` pin and `personas_ref` set to the same full commit SHA. The check
-  runs are renamed from `quality-review` / `security-review` to
-  `euler / quality` / `foucault / security`. BLOCK still fails a check;
-  NEEDS-HUMAN now concludes neutral. The engine owns pull request
-  resolution, the fork skip, and same-head reuse, replacing the inline
-  steps. A second trigger for the same head now cancels the review in
-  progress. The trigger, the `OLLAMA_API_KEY` mapping, and the
-  `site/data/**` exclusion are unchanged.
 - Cleared the dependency findings that failed OSV-Scanner on `main` and the
   `npm audit --audit-level=high --omit=dev` CI gate on every pull request.
   `ws` is the only production package affected; the rest are dev-only.
@@ -181,6 +167,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Moved the pull request reviewers to `abuzucom/agents-personas` v1.6.2.
+  `abuzucom/euler` and `abuzucom/foucault` no longer resolve, so
+  `quality-review-pr.yml` failed at startup and `security-review-pr.yml`
+  failed its `abuzucom/foucault` checkout on every pull request since
+  2026-12-03. Both workflows now call the persona wrappers
+  (`euler-quality-review.yml`, `foucault-security-review.yml`) with the
+  `uses:` pin and `personas_ref` set to the same full commit SHA. The check
+  runs are renamed from `quality-review` / `security-review` to
+  `euler / quality` / `foucault / security`. BLOCK still fails a check;
+  NEEDS-HUMAN now concludes neutral. The engine owns pull request
+  resolution, the fork skip, and same-head reuse, replacing the inline
+  steps. A second trigger for the same head now cancels the review in
+  progress. The trigger, the `OLLAMA_API_KEY` mapping, and the
+  `site/data/**` exclusion are unchanged.
 - Raised the minimum supported Node.js from 20 to 22.22.0 (`engines` in
   `package.json`, `AGENTS.md` and its synced copies, setup and run script
   checks). This is a breaking change for Node 20 users, so the version moves
