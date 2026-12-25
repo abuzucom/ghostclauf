@@ -14,11 +14,12 @@ if [ -d "$GHOSTCLAUF_NODE_HOME/bin" ]; then
     export PATH="$GHOSTCLAUF_NODE_HOME/bin:$PATH"
 fi
 
-# Succeed when node and npm exist and node is 22.22.2 or newer.
+# Succeed when node and npm exist and node meets the package.json "engines"
+# floor. scripts/check-node-version.js holds the comparison.
 node_is_supported() {
     command -v node >/dev/null 2>&1 &&
         command -v npm >/dev/null 2>&1 &&
-        node -e "const [a, b, c] = process.versions.node.split('.').map(Number); process.exit(a > 22 || (a === 22 && (b > 22 || (b === 22 && c >= 2))) ? 0 : 1)" >/dev/null 2>&1
+        node ./scripts/check-node-version.js >/dev/null 2>&1
 }
 
 # Print the nodejs.org platform tag for this machine, or nothing if unsupported.

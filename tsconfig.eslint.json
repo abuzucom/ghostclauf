@@ -1,6 +1,13 @@
 {
     "extends": "./tsconfig.json",
-    "include": ["src", "test", "fuzz", "scripts/run-fuzz.js", "eslint.config.mjs"],
+    "include": [
+        "src",
+        "test",
+        "fuzz",
+        "scripts/run-fuzz.js",
+        "scripts/check-node-version.js",
+        "eslint.config.mjs"
+    ],
     "exclude": ["dist", "node_modules"],
     "compilerOptions": {
         "allowJs": true
