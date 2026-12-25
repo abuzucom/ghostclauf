@@ -176,6 +176,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Dependabot no longer proposes `abuzucom/agents-personas` bumps.
+  `quality-review-pr.yml` and `security-review-pr.yml` pin that repository
+  in both `uses:` and `personas_ref`, and the two must name the same commit.
+  Dependabot rewrites only `uses:`. Upgrade both pins by hand.
+- Removed the `braces` ignore (GHSA-vfj7-8cjw-p6xm) from `osv-scanner.toml`.
+  `braces` is no longer in the dependency tree, and OSV-Scanner reported the
+  ignore as unused. The audit comment in `ci.yml` no longer cites it.
 - Raised the minimum supported Node.js from 22.22.0 to 22.22.2 (`engines` in
   `package.json`, the script messages, and the README). `stylelint` 18 does
   not support Node 22.22.0 or 22.22.1, so `npm ci` warned on those releases
