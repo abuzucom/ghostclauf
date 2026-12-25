@@ -36,7 +36,7 @@ export default tseslint.config(
         // Jazzer.js CLI does not directly execute TypeScript, so fuzz targets
         // and their runner are plain JavaScript. Keep non-type-aware ESLint
         // checks; disable type-aware parser options only.
-        files: ['fuzz/**/*.js', 'scripts/run-fuzz.js'],
+        files: ['fuzz/**/*.js', 'scripts/run-fuzz.js', 'scripts/check-node-version.js'],
         ...tseslint.configs.disableTypeChecked,
         languageOptions: {
             globals: {

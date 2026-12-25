@@ -524,6 +524,11 @@ unattended run refuses instead of deleting.
 `setup.bat` installs the Node.js LTS with `winget` (system-wide, so Windows may show
 an elevation prompt).
 
+That floor covers the bot itself. The lint tooling is narrower: `stylelint` 18 supports
+Node.js 22.22.2 and newer on the 22 line, 24.15 and newer on the 24 line, and 26 and
+newer. On Node.js 23, 25, or 24.0 to 24.14 the bot runs, and `npm install` prints an
+engine warning for `stylelint`.
+
 `setup.sh` / `setup.bat` does not overwrite an existing `.env` or `config.yaml`, and does
 not ask for account logins or touch OAuth. That all happens in `run.sh` / `run.bat` the
 first time it runs:

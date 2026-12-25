@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 
 const execFileAsync = promisify(execFile);
@@ -192,10 +192,15 @@ describe('Actions storage policy', () => {
 type NodeVersion = [major: number, minor: number, patch: number];
 
 const ENGINES_FLOOR_PATTERN = /^>=(\d+)\.(\d+)\.(\d+)$/;
-const NODE_CHECK_PATTERN = /node -e "([^"]+)"/;
-// node_is_supported exits 1 for an unsupported Node.js; any other failure is a broken test setup.
+const NODE_CHECK_HELPER = 'check-node-version.js';
+// The helper exits 1 for an unsupported Node.js; any other failure is a broken test setup.
 const UNSUPPORTED_EXIT_CODE = 1;
 const HIGHEST_PATCH = 99;
+// Replaces process.versions so the helper sees FAKE_NODE_VERSION as the running release.
+const FAKE_VERSION_PRELOAD =
+    "Object.defineProperty(process, 'versions', {\n" +
+    '    value: { ...process.versions, node: process.env.FAKE_NODE_VERSION },\n' +
+    '});\n';
 
 /** Read the minimum Node.js version that package.json "engines" declares. */
 async function readEnginesFloor(): Promise<NodeVersion> {
@@ -209,51 +214,77 @@ async function readEnginesFloor(): Promise<NodeVersion> {
     return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
-/**
- * Report whether node_is_supported in scripts/node-env.sh accepts `version`.
- * A stub `node` first on PATH runs the real binary with a preload that fakes
- * process.versions.node, so the script's own check decides the result.
- */
-async function scriptAcceptsNode(version: NodeVersion): Promise<boolean> {
-    const workDir = await mkdtemp(join(tmpdir(), 'ghostclauf-node-floor-'));
+/** Resolve true on exit 0 and false on the unsupported exit code; rethrow anything else. */
+async function exitsAsSupported(run: Promise<unknown>): Promise<boolean> {
     try {
-        const preload = join(workDir, 'preload.cjs');
-        await writeFile(
-            preload,
-            "Object.defineProperty(process, 'versions', {\n" +
-                '    value: { ...process.versions, node: process.env.FAKE_NODE_VERSION },\n' +
-                '});\n',
-        );
-        await writeFile(
-            join(workDir, 'node'),
-            '#!/bin/sh\nexec "$REAL_NODE" --require "$NODE_PRELOAD" "$@"\n',
-            { mode: 0o755 },
-        );
-        await execFileAsync('sh', ['-c', '. ./scripts/node-env.sh && node_is_supported'], {
-            cwd: rootDir,
-            env: {
-                ...process.env,
-                PATH: `${workDir}:${process.env.PATH ?? ''}`,
-                // An empty HOME keeps a private ~/.ghostclauf/node copy off PATH.
-                HOME: workDir,
-                REAL_NODE: process.execPath,
-                NODE_PRELOAD: preload,
-                FAKE_NODE_VERSION: version.join('.'),
-            },
-        });
+        await run;
         return true;
     } catch (error) {
         const exitCode = (error as { code?: unknown }).code;
         if (exitCode !== UNSUPPORTED_EXIT_CODE) throw error;
         return false;
-    } finally {
-        await rm(workDir, { recursive: true, force: true });
     }
 }
 
 describe('Node.js floor in the setup and run scripts', () => {
-    it('accepts the package.json engines floor and newer releases', async () => {
-        if (process.platform === 'win32') return;
+    let workDir = '';
+    let preload = '';
+
+    beforeAll(async () => {
+        workDir = await mkdtemp(join(tmpdir(), 'ghostclauf-node-floor-'));
+        preload = join(workDir, 'preload.cjs');
+        await writeFile(preload, FAKE_VERSION_PRELOAD);
+        // A stub `node` for the shell test: the real binary plus the preload.
+        await writeFile(
+            join(workDir, 'node'),
+            '#!/bin/sh\nexec "$REAL_NODE" --require "$NODE_PRELOAD" "$@"\n',
+            { mode: 0o755 },
+        );
+    });
+
+    afterAll(async () => {
+        await rm(workDir, { recursive: true, force: true });
+    });
+
+    /** Run the shared helper as if the running Node.js were `version`. */
+    function helperAcceptsNode(version: NodeVersion): Promise<boolean> {
+        const helper = join(rootDir, 'scripts', NODE_CHECK_HELPER);
+        return exitsAsSupported(
+            execFileAsync(process.execPath, ['--require', preload, helper], {
+                env: { ...process.env, FAKE_NODE_VERSION: version.join('.') },
+            }),
+        );
+    }
+
+    /** Run node_is_supported from scripts/node-env.sh with the stub `node` first on PATH. */
+    function shellAcceptsNode(version: NodeVersion): Promise<boolean> {
+        return exitsAsSupported(
+            execFileAsync('sh', ['-c', '. ./scripts/node-env.sh && node_is_supported'], {
+                cwd: rootDir,
+                env: {
+                    ...process.env,
+                    PATH: `${workDir}:${process.env.PATH ?? ''}`,
+                    // An empty HOME keeps a private ~/.ghostclauf/node copy off PATH.
+                    HOME: workDir,
+                    REAL_NODE: process.execPath,
+                    NODE_PRELOAD: preload,
+                    FAKE_NODE_VERSION: version.join('.'),
+                },
+            }),
+        );
+    }
+
+    // Without this, a preload that failed to apply would read as "version rejected".
+    it('fakes the Node.js version the helper sees', async () => {
+        const { stdout } = await execFileAsync(
+            process.execPath,
+            ['--require', preload, '-p', 'process.versions.node'],
+            { env: { ...process.env, FAKE_NODE_VERSION: '1.2.3' } },
+        );
+        expect(stdout.trim()).toBe('1.2.3');
+    });
+
+    it('accepts the package.json engines floor and every newer release', async () => {
         const [major, minor, patch] = await readEnginesFloor();
         const supported: NodeVersion[] = [
             [major, minor, patch],
@@ -262,12 +293,11 @@ describe('Node.js floor in the setup and run scripts', () => {
             [major + 1, 0, 0],
         ];
         for (const version of supported) {
-            expect(await scriptAcceptsNode(version), version.join('.')).toBe(true);
+            expect(await helperAcceptsNode(version), version.join('.')).toBe(true);
         }
     });
 
     it('rejects releases below the package.json engines floor', async () => {
-        if (process.platform === 'win32') return;
         const [major, minor, patch] = await readEnginesFloor();
         const unsupported: NodeVersion[] = [
             [major, minor - 1, HIGHEST_PATCH],
@@ -275,18 +305,24 @@ describe('Node.js floor in the setup and run scripts', () => {
         ];
         if (patch > 0) unsupported.push([major, minor, patch - 1]);
         for (const version of unsupported) {
-            expect(await scriptAcceptsNode(version), version.join('.')).toBe(false);
+            expect(await helperAcceptsNode(version), version.join('.')).toBe(false);
         }
     });
 
-    // The batch scripts cannot run here, so pin them to the tested shell check.
-    it('uses the same version check in the batch scripts', async () => {
-        const shellScript = await readFile(join(rootDir, 'scripts', 'node-env.sh'), 'utf8');
-        const versionCheck = NODE_CHECK_PATTERN.exec(shellScript)?.[1];
-        expect(versionCheck).toBeDefined();
-        for (const fileName of ['setup.bat', 'run.bat']) {
-            const batchScript = await readFile(join(rootDir, fileName), 'utf8');
-            expect(batchScript, fileName).toContain(`node -e "${versionCheck ?? ''}"`);
-        }
+    it('applies the helper through node_is_supported in scripts/node-env.sh', async () => {
+        if (process.platform === 'win32') return;
+        const [major, minor, patch] = await readEnginesFloor();
+        expect(await shellAcceptsNode([major, minor, patch])).toBe(true);
+        expect(await shellAcceptsNode([major, minor - 1, HIGHEST_PATCH])).toBe(false);
     });
+
+    // One helper holds the comparison, so a floor change is one edit in package.json.
+    it.each(['scripts/node-env.sh', 'setup.bat', 'run.bat'])(
+        '%s calls the shared helper and carries no version check of its own',
+        async (fileName) => {
+            const script = await readFile(join(rootDir, fileName), 'utf8');
+            expect(script).toContain(NODE_CHECK_HELPER);
+            expect(script).not.toContain('process.versions');
+        },
+    );
 });

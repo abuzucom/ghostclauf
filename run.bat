@@ -122,9 +122,10 @@ echo Fix .env / config.yaml, then double-click run.bat again.
 pause
 exit /b 1
 
-rem Exit 0 when node and npm exist and node is 22.22.2 or newer.
+rem Exit 0 when node and npm exist and node meets the package.json "engines"
+rem floor. scripts\check-node-version.js holds the comparison.
 :check_node
-where node >nul 2>&1 && where npm >nul 2>&1 && node -e "const [a, b, c] = process.versions.node.split('.').map(Number); process.exit(a > 22 || (a === 22 && (b > 22 || (b === 22 && c >= 2))) ? 0 : 1)" >nul 2>&1
+where node >nul 2>&1 && where npm >nul 2>&1 && node "scripts\check-node-version.js" >nul 2>&1
 exit /b %errorlevel%
 
 :old_node

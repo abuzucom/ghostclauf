@@ -177,13 +177,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Raised the minimum supported Node.js from 22.22.0 to 22.22.2 (`engines` in
-  `package.json`, the version check in `scripts/node-env.sh`, `setup.bat`,
-  and `run.bat`, the script messages, and the README). `stylelint` 18 does
+  `package.json`, the script messages, and the README). `stylelint` 18 does
   not support Node 22.22.0 or 22.22.1, so `npm ci` warned on those releases
   and failed under `engine-strict`. This is a breaking change for those two
   releases, so the version moves from 0.10.0 to 0.11.0. `run.sh` and
   `run.bat` stop with an upgrade message there, and `setup.sh` and
-  `setup.bat` install a newer Node.js.
+  `setup.bat` install a newer Node.js. The floor covers the bot itself; the
+  README lists the narrower set of releases `stylelint` 18 supports.
+- Moved the Node.js version check out of `scripts/node-env.sh`, `setup.bat`,
+  and `run.bat` into `scripts/check-node-version.js`. The helper reads the
+  floor from `engines` in `package.json`, so the three scripts no longer
+  carry their own copy of the comparison.
 - Rolled up the open Dependabot PRs into one change. npm, dev-only:
   `stylelint` 17.16.0 -> 18.0.0 and `@types/luxon` 3.7.3 -> 3.7.6.
   `stylelint-config-standard` moves 40.0.0 -> 41.0.0 with it, because 40.x
