@@ -4,7 +4,7 @@
     "description": "Lightweight, extensible chat bot. First deployment: Twitch.",
     "type": "module",
     "engines": {
-        "node": ">=22.22.0"
+        "node": ">=22.22.2"
     },
     "bin": {
         "ghostclauf": "dist/index.js"

@@ -514,7 +514,7 @@ npm run auth -- --broadcaster second_streamer_login
    (register one at <https://dev.twitch.tv/console/apps>).
 3. Double-click `run.bat` to start the bot.
 
-Both setup scripts need **Node.js 22.22 or newer** and install it when it is missing
+Both setup scripts need **Node.js 22.22.2 or newer** and install it when it is missing
 or too old, then run `npm install` to install or update the project dependencies.
 `setup.sh` downloads the latest Node.js 24 LTS from nodejs.org, verifies its SHA-256
 checksum, and unpacks it into `~/.ghostclauf/node`; `run.sh` uses that copy

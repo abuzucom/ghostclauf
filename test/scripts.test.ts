@@ -188,3 +188,105 @@ describe('Actions storage policy', () => {
         expect(workflow).not.toContain('actions/upload-artifact@');
     });
 });
+
+type NodeVersion = [major: number, minor: number, patch: number];
+
+const ENGINES_FLOOR_PATTERN = /^>=(\d+)\.(\d+)\.(\d+)$/;
+const NODE_CHECK_PATTERN = /node -e "([^"]+)"/;
+// node_is_supported exits 1 for an unsupported Node.js; any other failure is a broken test setup.
+const UNSUPPORTED_EXIT_CODE = 1;
+const HIGHEST_PATCH = 99;
+
+/** Read the minimum Node.js version that package.json "engines" declares. */
+async function readEnginesFloor(): Promise<NodeVersion> {
+    const manifest = JSON.parse(await readFile(join(rootDir, 'package.json'), 'utf8')) as {
+        engines: { node: string };
+    };
+    const match = ENGINES_FLOOR_PATTERN.exec(manifest.engines.node);
+    if (!match) {
+        throw new Error(`engines.node "${manifest.engines.node}" is not a ">=X.Y.Z" floor`);
+    }
+    return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+/**
+ * Report whether node_is_supported in scripts/node-env.sh accepts `version`.
+ * A stub `node` first on PATH runs the real binary with a preload that fakes
+ * process.versions.node, so the script's own check decides the result.
+ */
+async function scriptAcceptsNode(version: NodeVersion): Promise<boolean> {
+    const workDir = await mkdtemp(join(tmpdir(), 'ghostclauf-node-floor-'));
+    try {
+        const preload = join(workDir, 'preload.cjs');
+        await writeFile(
+            preload,
+            "Object.defineProperty(process, 'versions', {\n" +
+                '    value: { ...process.versions, node: process.env.FAKE_NODE_VERSION },\n' +
+                '});\n',
+        );
+        await writeFile(
+            join(workDir, 'node'),
+            '#!/bin/sh\nexec "$REAL_NODE" --require "$NODE_PRELOAD" "$@"\n',
+            { mode: 0o755 },
+        );
+        await execFileAsync('sh', ['-c', '. ./scripts/node-env.sh && node_is_supported'], {
+            cwd: rootDir,
+            env: {
+                ...process.env,
+                PATH: `${workDir}:${process.env.PATH ?? ''}`,
+                // An empty HOME keeps a private ~/.ghostclauf/node copy off PATH.
+                HOME: workDir,
+                REAL_NODE: process.execPath,
+                NODE_PRELOAD: preload,
+                FAKE_NODE_VERSION: version.join('.'),
+            },
+        });
+        return true;
+    } catch (error) {
+        const exitCode = (error as { code?: unknown }).code;
+        if (exitCode !== UNSUPPORTED_EXIT_CODE) throw error;
+        return false;
+    } finally {
+        await rm(workDir, { recursive: true, force: true });
+    }
+}
+
+describe('Node.js floor in the setup and run scripts', () => {
+    it('accepts the package.json engines floor and newer releases', async () => {
+        if (process.platform === 'win32') return;
+        const [major, minor, patch] = await readEnginesFloor();
+        const supported: NodeVersion[] = [
+            [major, minor, patch],
+            [major, minor, patch + 1],
+            [major, minor + 1, 0],
+            [major + 1, 0, 0],
+        ];
+        for (const version of supported) {
+            expect(await scriptAcceptsNode(version), version.join('.')).toBe(true);
+        }
+    });
+
+    it('rejects releases below the package.json engines floor', async () => {
+        if (process.platform === 'win32') return;
+        const [major, minor, patch] = await readEnginesFloor();
+        const unsupported: NodeVersion[] = [
+            [major, minor - 1, HIGHEST_PATCH],
+            [major - 1, HIGHEST_PATCH, HIGHEST_PATCH],
+        ];
+        if (patch > 0) unsupported.push([major, minor, patch - 1]);
+        for (const version of unsupported) {
+            expect(await scriptAcceptsNode(version), version.join('.')).toBe(false);
+        }
+    });
+
+    // The batch scripts cannot run here, so pin them to the tested shell check.
+    it('uses the same version check in the batch scripts', async () => {
+        const shellScript = await readFile(join(rootDir, 'scripts', 'node-env.sh'), 'utf8');
+        const versionCheck = NODE_CHECK_PATTERN.exec(shellScript)?.[1];
+        expect(versionCheck).toBeDefined();
+        for (const fileName of ['setup.bat', 'run.bat']) {
+            const batchScript = await readFile(join(rootDir, fileName), 'utf8');
+            expect(batchScript, fileName).toContain(`node -e "${versionCheck ?? ''}"`);
+        }
+    });
+});

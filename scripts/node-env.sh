@@ -14,11 +14,11 @@ if [ -d "$GHOSTCLAUF_NODE_HOME/bin" ]; then
     export PATH="$GHOSTCLAUF_NODE_HOME/bin:$PATH"
 fi
 
-# Succeed when node and npm exist and node is 22.22.0 or newer.
+# Succeed when node and npm exist and node is 22.22.2 or newer.
 node_is_supported() {
     command -v node >/dev/null 2>&1 &&
         command -v npm >/dev/null 2>&1 &&
-        node -e "const [a, b] = process.versions.node.split('.').map(Number); process.exit(a > 22 || (a === 22 && b >= 22) ? 0 : 1)" >/dev/null 2>&1
+        node -e "const [a, b, c] = process.versions.node.split('.').map(Number); process.exit(a > 22 || (a === 22 && (b > 22 || (b === 22 && c >= 2))) ? 0 : 1)" >/dev/null 2>&1
 }
 
 # Print the nodejs.org platform tag for this machine, or nothing if unsupported.
@@ -58,7 +58,7 @@ install_private_node() {
     fi
 
     tag="$(node_platform_tag)" || {
-        echo "No automatic Node.js install for this platform. Install Node.js 22.22 or newer from https://nodejs.org/."
+        echo "No automatic Node.js install for this platform. Install Node.js 22.22.2 or newer from https://nodejs.org/."
         return 1
     }
 
@@ -132,7 +132,7 @@ ensure_node() {
         return 1
     fi
     confirm_replace_private_node || return 1
-    echo "Node.js 22.22 or newer is required. Installing the latest Node.js 24 LTS to $GHOSTCLAUF_NODE_HOME..."
+    echo "Node.js 22.22.2 or newer is required. Installing the latest Node.js 24 LTS to $GHOSTCLAUF_NODE_HOME..."
     install_private_node || return 1
     node_is_supported
 }
