@@ -15,3 +15,11 @@ updates:
       directory: /
       schedule:
           interval: weekly
+      ignore:
+          # quality-review-pr.yml and security-review-pr.yml pin
+          # abuzucom/agents-personas twice: in `uses:` and in `personas_ref`.
+          # Both must name the same commit. A Dependabot bump rewrites only
+          # `uses:`, so the engine and the persona then load from different
+          # revisions. Upgrade both by hand, following the comment at the
+          # top of each workflow.
+          - dependency-name: 'abuzucom/agents-personas*'
