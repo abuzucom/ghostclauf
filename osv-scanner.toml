@@ -1,5 +1,0 @@
-# OSV-Scanner configuration for package-lock.json.
-# This file applies to the root package-lock.json only.
-#
-# No advisory is ignored. Add an [[IgnoredVulns]] entry with an `id` and a
-# `reason` only for a finding with no upstream fix.
