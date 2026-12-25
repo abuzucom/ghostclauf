@@ -18,7 +18,7 @@ fi
 . ./scripts/node-env.sh
 
 if ! node_is_supported; then
-    echo "Node.js 22.22 or newer is required. Run ./setup.sh to install it."
+    echo "Node.js 22.22.2 or newer is required. Run ./setup.sh to install it."
     exit 1
 fi
 

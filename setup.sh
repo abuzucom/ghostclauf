@@ -19,7 +19,7 @@ fi
 . ./scripts/node-env.sh
 
 if ! ensure_node; then
-    echo "Could not install Node.js automatically. Install Node.js 22.22 or newer from https://nodejs.org/ and run ./setup.sh again."
+    echo "Could not install Node.js automatically. Install Node.js 22.22.2 or newer from https://nodejs.org/ and run ./setup.sh again."
     exit 1
 fi
 echo "Using Node.js $(node --version)."

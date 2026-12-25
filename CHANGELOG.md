@@ -176,17 +176,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Raised the minimum supported Node.js from 22.22.0 to 22.22.2 (`engines` in
+  `package.json`, the version check in `scripts/node-env.sh`, `setup.bat`,
+  and `run.bat`, the script messages, and the README). `stylelint` 18 does
+  not support Node 22.22.0 or 22.22.1, so `npm ci` warned on those releases
+  and failed under `engine-strict`. This is a breaking change for those two
+  releases: `run.sh` and `run.bat` stop with an upgrade message, and
+  `setup.sh` and `setup.bat` install a newer Node.js.
 - Rolled up the open Dependabot PRs into one change. npm, dev-only:
   `stylelint` 17.16.0 -> 18.0.0 and `@types/luxon` 3.7.3 -> 3.7.6.
   `stylelint-config-standard` moves 40.0.0 -> 41.0.0 with it, because 40.x
-  peer-depends on `stylelint` 17. `stylelint` 18 needs Node 22.22.2 or newer
-  on the 22 line. `engines` stays at 22.22.0, because the bot never loads
-  `stylelint`. Actions (pinned by SHA): `github/codeql-action/upload-sarif`
-  4.39.5 -> 4.39.6, `actions/setup-node` 7.1.0 -> 7.2.0,
-  `ossf/scorecard-action` 2.5.0 -> 2.6.0, `google/osv-scanner-action`
-  2.7.0 -> 2.7.1 (both reusable workflows). Each SHA matches its release
-  tag. Verified: typecheck, lint, `lint:site`, `npm test` (684/684), build,
-  OSV-Scanner, and `npm audit`.
+  peer-depends on `stylelint` 17. Actions (pinned by SHA):
+  `github/codeql-action/upload-sarif` 4.39.5 -> 4.39.6, `actions/setup-node`
+  7.1.0 -> 7.2.0, `ossf/scorecard-action` 2.5.0 -> 2.6.0,
+  `google/osv-scanner-action` 2.7.0 -> 2.7.1 (both reusable workflows). Each
+  SHA matches its release tag. Verified: typecheck, lint, `lint:site`,
+  `npm test` (687/687), build, OSV-Scanner, and `npm audit`.
 - The pull request review checks follow the `abuzucom/agents-personas`
   v1.6.2 engine. The check runs are renamed from `quality-review` /
   `security-review` to `euler / quality` / `foucault / security`; this
