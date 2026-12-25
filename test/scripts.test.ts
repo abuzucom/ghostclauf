@@ -316,12 +316,16 @@ describe('Node.js floor in the setup and run scripts', () => {
         expect(await shellAcceptsNode([major, minor - 1, HIGHEST_PATCH])).toBe(false);
     });
 
-    // One helper holds the comparison, so a floor change is one edit in package.json.
-    it.each(['scripts/node-env.sh', 'setup.bat', 'run.bat'])(
-        '%s calls the shared helper and carries no version check of its own',
-        async (fileName) => {
+    // Match the whole command: each script also names the helper in a comment.
+    it.each([
+        ['scripts/node-env.sh', `node ./scripts/${NODE_CHECK_HELPER}`],
+        ['setup.bat', `node "scripts\\${NODE_CHECK_HELPER}"`],
+        ['run.bat', `node "scripts\\${NODE_CHECK_HELPER}"`],
+    ])(
+        '%s runs the shared helper and carries no version check of its own',
+        async (fileName, command) => {
             const script = await readFile(join(rootDir, fileName), 'utf8');
-            expect(script).toContain(NODE_CHECK_HELPER);
+            expect(script).toContain(command);
             expect(script).not.toContain('process.versions');
         },
     );
