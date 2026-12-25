@@ -196,7 +196,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   7.1.0 -> 7.2.0, `ossf/scorecard-action` 2.5.0 -> 2.6.0,
   `google/osv-scanner-action` 2.7.0 -> 2.7.1 (both reusable workflows). Each
   SHA matches its release tag. Verified: typecheck, lint, `lint:site`,
-  `npm test` (687/687), build, OSV-Scanner, and `npm audit`.
+  `npm test` (691/691), build, OSV-Scanner, and `npm audit`.
 - The pull request review checks follow the `abuzucom/agents-personas`
   v1.6.2 engine. The check runs are renamed from `quality-review` /
   `security-review` to `euler / quality` / `foucault / security`; this
