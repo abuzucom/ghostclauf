@@ -176,6 +176,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Rolled up four Dependabot Actions bumps, pinned by SHA:
+  `actions/upload-pages-artifact` 5.0.0 -> 5.0.1,
+  `github/codeql-action/upload-sarif` 4.39.6 -> 4.39.7, and
+  `google/osv-scanner-action` 2.7.1 -> 2.8.1 (both reusable workflows). Each
+  SHA matches its release tag. The two OSV reusable workflows changed only
+  their own internal pins between those versions.
 - Dependabot no longer proposes `abuzucom/agents-personas` bumps.
   `quality-review-pr.yml` and `security-review-pr.yml` pin that repository
   in both `uses:` and `personas_ref`, and the two must name the same commit.
