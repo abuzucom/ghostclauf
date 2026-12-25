@@ -17,12 +17,9 @@ updates:
           interval: weekly
       ignore:
           # quality-review-pr.yml and security-review-pr.yml pin
-          # abuzucom/agents-personas twice: in `uses:` and in `personas_ref`.
-          # Both must name the same commit. A Dependabot bump rewrites only
-          # `uses:`, so the engine and the persona then load from different
-          # revisions. Upgrade both by hand, following the comment at the
-          # top of each workflow.
-          #
-          # Dependabot names a reusable workflow by repository and file path,
-          # so the wildcard is required to match both workflow files.
+          # abuzucom/agents-personas in both `uses:` and `personas_ref`, and
+          # the two must name the same commit. Dependabot rewrites only
+          # `uses:`. Upgrade both by hand, following the comment at the top
+          # of each workflow. The wildcard covers every dependency whose name
+          # begins with the repository name.
           - dependency-name: 'abuzucom/agents-personas*'

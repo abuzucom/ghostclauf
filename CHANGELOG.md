@@ -179,8 +179,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dependabot no longer proposes `abuzucom/agents-personas` bumps.
   `quality-review-pr.yml` and `security-review-pr.yml` pin that repository
   in both `uses:` and `personas_ref`, and the two must name the same commit.
-  Dependabot rewrites only `uses:`. Upgrade both pins by hand. A test in
-  `test/scripts.test.ts` now fails when the two pins differ.
+  Dependabot rewrites only `uses:`. Upgrade both pins by hand. Tests in
+  `test/scripts.test.ts` now fail when the two pins differ, when a pin is
+  not a full commit SHA, or when the ignore rule is removed.
 - Removed `osv-scanner.toml`. Its only entry ignored GHSA-vfj7-8cjw-p6xm
   (`braces`). `braces` is no longer in the dependency tree, and OSV-Scanner
   reported the ignore as unused. OSV-Scanner now runs with no ignores. The
