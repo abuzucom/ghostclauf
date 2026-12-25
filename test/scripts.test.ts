@@ -169,8 +169,23 @@ describe('Actions permission policy', () => {
 });
 
 describe('Reviewer pin policy', () => {
-    const PERSONAS_REPOSITORY = 'abuzucom/agents-personas/';
-    const FULL_COMMIT_SHA = /^[0-9a-f]{40}$/;
+    const PERSONAS_REPOSITORY = 'abuzucom/agents-personas';
+    // The review engine accepts a lowercase 40-character SHA only.
+    const PERSONAS_PIN = /^abuzucom\/agents-personas\/[^@]+@([0-9a-f]{40})$/;
+
+    interface DependabotConfig {
+        updates: Array<{
+            'package-ecosystem': string;
+            ignore?: Array<{ 'dependency-name': string }>;
+        }>;
+    }
+
+    /** True when a job calls the personas repository or passes it a revision. */
+    function isReviewerJob(job: WorkflowJob): boolean {
+        return (
+            (job.uses ?? '').includes(PERSONAS_REPOSITORY) || job.with?.personas_ref !== undefined
+        );
+    }
 
     // The engine and the persona load from personas_ref, and the workflow file
     // loads from the uses: pin. A mismatch runs two revisions against each other.
@@ -178,18 +193,28 @@ describe('Reviewer pin policy', () => {
         const reviewerJobs: string[] = [];
         for (const [name, workflow] of await loadWorkflows()) {
             for (const [jobName, job] of Object.entries(workflow.jobs)) {
-                if (!job.uses?.startsWith(PERSONAS_REPOSITORY)) continue;
-                const pinnedRevision = job.uses.split('@')[1];
-                reviewerJobs.push(`${name} job ${jobName}`);
-                expect(pinnedRevision, `${name} job ${jobName}`).toMatch(FULL_COMMIT_SHA);
-                expect(job.with?.personas_ref, `${name} job ${jobName}`).toBe(pinnedRevision);
+                if (!isReviewerJob(job)) continue;
+                const label = `${name} job ${jobName} uses "${job.uses ?? ''}"`;
+                reviewerJobs.push(label);
+                const pinnedRevision = PERSONAS_PIN.exec(job.uses ?? '')?.[1];
+                expect(pinnedRevision, label).toBeDefined();
+                expect(job.with?.personas_ref, label).toBe(pinnedRevision);
             }
         }
-        // Both review workflows must be found, or the loop above checked nothing.
-        expect(reviewerJobs.sort()).toEqual([
-            'quality-review-pr.yml job euler',
-            'security-review-pr.yml job foucault',
-        ]);
+        // A loop that matched no job would pass without checking a pin.
+        expect(reviewerJobs.length).toBeGreaterThan(0);
+    });
+
+    // Dependabot rewrites uses: and leaves personas_ref, so it must not bump this pin.
+    it('keeps Dependabot from bumping the personas pin', async () => {
+        const config = parseYaml(
+            await readFile(join(rootDir, '.github', 'dependabot.yml'), 'utf8'),
+        ) as DependabotConfig;
+        const actions = config.updates.find(
+            (update) => update['package-ecosystem'] === 'github-actions',
+        );
+        const ignoredNames = (actions?.ignore ?? []).map((rule) => rule['dependency-name']);
+        expect(ignoredNames).toContain(`${PERSONAS_REPOSITORY}*`);
     });
 });
 

@@ -55,7 +55,7 @@ jobs:
                   cache-dependency-path: package-lock.json
             - run: npm ci
             # High-severity audit gate: production dependencies only.
-            # OSV-Scanner (osv-scanner.yml) covers the full lockfile, dev
+            # OSV-Scanner (osv-scanner.yml) scans package-lock.json, dev
             # dependencies included.
             - run: npm audit --audit-level=high --omit=dev
             - run: npm run typecheck
