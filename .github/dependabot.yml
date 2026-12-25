@@ -22,4 +22,7 @@ updates:
           # `uses:`, so the engine and the persona then load from different
           # revisions. Upgrade both by hand, following the comment at the
           # top of each workflow.
+          #
+          # Dependabot names a reusable workflow by repository and file path,
+          # so the wildcard is required to match both workflow files.
           - dependency-name: 'abuzucom/agents-personas*'
