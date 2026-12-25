@@ -181,9 +181,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in both `uses:` and `personas_ref`, and the two must name the same commit.
   Dependabot rewrites only `uses:`. Upgrade both pins by hand. A test in
   `test/scripts.test.ts` now fails when the two pins differ.
-- Removed the `braces` ignore (GHSA-vfj7-8cjw-p6xm) from `osv-scanner.toml`.
-  `braces` is no longer in the dependency tree, and OSV-Scanner reported the
-  ignore as unused. The audit comment in `ci.yml` no longer cites it.
+- Removed `osv-scanner.toml`. Its only entry ignored GHSA-vfj7-8cjw-p6xm
+  (`braces`). `braces` is no longer in the dependency tree, and OSV-Scanner
+  reported the ignore as unused. OSV-Scanner now runs with no ignores. The
+  audit comment in `ci.yml` no longer cites the advisory.
 - Raised the minimum supported Node.js from 22.22.0 to 22.22.2 (`engines` in
   `package.json`, the script messages, and the README). `stylelint` 18 does
   not support Node 22.22.0 or 22.22.1, so `npm ci` warned on those releases
