@@ -119,6 +119,8 @@ describe('check_public_site.py leaderboard cap', () => {
 interface WorkflowJob {
     permissions?: Record<string, string> | string;
     steps?: Array<{ run?: string }>;
+    uses?: string;
+    with?: Record<string, unknown>;
 }
 
 interface Workflow {
@@ -163,6 +165,31 @@ describe('Actions permission policy', () => {
                 expect(installs, `${name} job ${jobName}`).toEqual([]);
             }
         }
+    });
+});
+
+describe('Reviewer pin policy', () => {
+    const PERSONAS_REPOSITORY = 'abuzucom/agents-personas/';
+    const FULL_COMMIT_SHA = /^[0-9a-f]{40}$/;
+
+    // The engine and the persona load from personas_ref, and the workflow file
+    // loads from the uses: pin. A mismatch runs two revisions against each other.
+    it('pins uses: and personas_ref to the same full commit SHA', async () => {
+        const reviewerJobs: string[] = [];
+        for (const [name, workflow] of await loadWorkflows()) {
+            for (const [jobName, job] of Object.entries(workflow.jobs)) {
+                if (!job.uses?.startsWith(PERSONAS_REPOSITORY)) continue;
+                const pinnedRevision = job.uses.split('@')[1];
+                reviewerJobs.push(`${name} job ${jobName}`);
+                expect(pinnedRevision, `${name} job ${jobName}`).toMatch(FULL_COMMIT_SHA);
+                expect(job.with?.personas_ref, `${name} job ${jobName}`).toBe(pinnedRevision);
+            }
+        }
+        // Both review workflows must be found, or the loop above checked nothing.
+        expect(reviewerJobs.sort()).toEqual([
+            'quality-review-pr.yml job euler',
+            'security-review-pr.yml job foucault',
+        ]);
     });
 });
 
