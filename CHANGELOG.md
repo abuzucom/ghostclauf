@@ -176,6 +176,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Bumped `stylelint` 18.0.0 -> 18.3.0 (dev-only) and the
+  `postcss-selector-parser` override 7.1.8 -> 7.2.1. `stylelint` 18.3.0
+  requires `postcss-selector-parser` 7.2.1 or newer, and the old override
+  held it below that floor.
 - Rolled up four Dependabot Actions bumps, pinned by SHA:
   `actions/upload-pages-artifact` 5.0.0 -> 5.0.1,
   `github/codeql-action/upload-sarif` 4.39.6 -> 4.39.7, and
