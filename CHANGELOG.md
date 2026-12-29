@@ -176,12 +176,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Bumped `stylelint` 18.0.0 -> 18.3.0 (dev-only) and the
-  `postcss-selector-parser` override 7.1.8 -> 7.2.1. `stylelint` 18.3.0
-  requires `postcss-selector-parser` 7.2.1 or newer, and the old override
-  held it below that floor.
-- The Architecture section in `AGENTS.md` and its synced copies now states
-  the Node.js 22.22.2 floor from `package.json`. It still said 22.22.
+- Bumped `stylelint` 18.0.0 -> 18.3.0 (dev-only) and removed the
+  `postcss-selector-parser` 7.1.8 override. `stylelint` 18.3.0 requires
+  `postcss-selector-parser` 7.2.1 or newer, and the override held it below
+  that floor. The override existed to avoid GHSA-rj75-hqrm-r3gf and
+  GHSA-67xj-gfww-g738, and 7.2.1 is outside both affected ranges.
+- The Architecture section in `AGENTS.md` now states the Node.js 22.22.2
+  floor from `package.json`. It still said 22.22. `scripts/sync.py` wrote
+  the same line to the eight copies.
 - Rolled up four Dependabot Actions bumps, pinned by SHA:
   `actions/upload-pages-artifact` 5.0.0 -> 5.0.1,
   `github/codeql-action/upload-sarif` 4.39.6 -> 4.39.7, and
