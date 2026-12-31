@@ -83,6 +83,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Raised three dependency overrides that held patched releases back. `ws`
+  8.23.0 -> 8.23.4 clears four high-severity advisories
+  (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w,
+  GHSA-25qv-j4h4-x525) that fail the
+  `npm audit --audit-level=high --omit=dev` CI gate. `ws` is the only
+  production package affected. `tar` 8.0.2 -> 8.2.3 clears 13 advisories that
+  fail OSV-Scanner on `main`. `brace-expansion` 5.0.12 -> 5.1.6 meets the
+  floor that `minimatch` 11.0.31 declares.
 - Restored the pull request reviewers. `abuzucom/euler` and
   `abuzucom/foucault` no longer resolve, so `quality-review-pr.yml` failed
   at startup and `security-review-pr.yml` failed its `abuzucom/foucault`
