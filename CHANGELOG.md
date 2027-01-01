@@ -5,184 +5,16 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Added
-
-- Added LLM pull request checkers from `abuzucom/euler` (code quality,
-  `QUALITY.md`) and `abuzucom/foucault` (security, `AUDIT.md` v3.3.14). Both
-  run after the AGENTS.md compliance workflow completes, post a fenced report
-  comment, and publish `quality-review` / `security-review` check runs that
-  fail on BLOCK or NEEDS-HUMAN verdicts. Both reviewers pin their upstream
-  revisions by full commit SHA, run default-branch code under `workflow_run`,
-  never execute pull request content, and skip fork pull requests without
-  secrets. Each review maps the `OLLAMA_API_KEY` repository secret to the
-  provider adapter.
-- Added `!hidestats` and `!showstats` to the `loyalty` plugin. A chatter hides
-  or shows their own name on the leaderboards; the broadcaster hides or shows
-  anyone with `@user`, and a name the broadcaster hides is locked so only the
-  broadcaster can show it again. A hidden name appears as `Hidden viewer` on
-  `!economy` and the public site, keeping rank and balance. The hidden set is
-  stored in `loyalty.json`; existing files load unchanged.
-- Added an optional read-only `commandPrefix` to `BotContext`, filled from
-  `chat.commandPrefix`. This is a backward-compatible plugin API addition, so
-  the version moves from 0.9.1 to 0.10.0.
-- Added `AUTH_LISTEN_HOST`, the IP address the one-time OAuth callback binds
-  (default `127.0.0.1`). `docker-compose.yml` sets it to `0.0.0.0` inside the
-  container.
-
-- Added a reviewed static GitHub Pages artifact for public fun facts, quotes,
-  and esports dollars leaderboard data. Added an allowlisted exporter, static
-  site validation, and a Pages deployment workflow for `ghost.clauf.org`.
-- Added `publish-site.sh` and `publish-site.bat` to export and validate a
-  reviewed public snapshot in one step before publishing.
-- Added a startup connectivity check that posts and deletes a short test
-  message in each configured channel, proving both the EventSub receive
-  path and the Helix chat-send path work before the bot reports itself
-  online. Failures raise `startup_reception_check_failed` /
-  `startup_send_check_failed` alerts without blocking startup. Requires
-  the bot account to hold the new `moderator:manage:chat_messages` scope;
-  `run.sh`/`run.bat` detect and fix a missing scope automatically, headless
-  deployments need `npm run auth -- --bot` once after upgrading.
-- Added coverage-guided fuzz testing with Jazzer.js. Seven fuzz targets
-  exercise untrusted input parsing: `config` (YAML/zod config parsing),
-  `commands` (chat message command matching), `funfact`, `quotes`,
-  `loyalty`, `streak`, and `announce`. Added `npm run fuzz` (short run)
-  and `npm run fuzz:long` (10-minute run), plus a separate GitHub Actions
-  `Fuzz` workflow that runs a short fuzz on every PR/push to `main` and
-  a long fuzz weekly on Sundays at 04:00 UTC. Targets import compiled
-  code from `dist/` and run through a matrix job; each target's corpus
-  is cached to make incremental runs faster.
-- Synced `AGENTS.md` conventions with `abuzucom/agents` v1.11.0. Added
-  `hooks/enforce_branch_name.py`, a Claude Code hook wired in
-  `.claude/settings.json` (and documented as opt-in in
-  `hooks/claude-code-settings.example.json`) serving two events:
-  `SessionStart` runs `scripts/check_branch_name.py` against the current
-  branch and, on a mismatch, injects a stop-and-rename warning into the
-  session's context; `PreToolUse` on the `Bash` matcher exits 2 (blocking)
-  on a `git commit` or `git push` while the branch name is
-  non-conforming, so a session that reads the warning and proceeds anyway
-  still cannot land the branch. `git branch -m` and read-only git commands
-  are never blocked. Added because a session-assigned branch name (e.g. a
-  harness-provided `claude/<slug>` branch) can conflict with this repo's
-  own `<type>/<kebab-description>` convention, and that conflict had
-  repeatedly gone unnoticed until CI failed on an already-opened PR; the
-  earlier `SessionStart`-only hook warned but did not block. Added
-  `tests/test_enforce_branch_name.py` (22 stdlib `unittest` tests, run via
-  `make agents-test`), covering both hook events, the rename escape hatch,
-  read-only commands, non-Bash tools, malformed/empty stdin, an absent
-  checker, and whether both settings files still register the hook per
-  event. Added a `make agents-test` target, a "Run tests" CI step in
-  `.github/workflows/agents-sync.yml`, and a `hook-tests` pre-commit hook
-  scoped to `hooks/`, `tests/`, `.claude/settings.json`, and
-  `scripts/check_branch_name.py`. Added two `AGENTS.md` paragraphs to the
-  Branch naming conventions section: a harness- or dispatcher-assigned
-  branch name is not an exception, and adopting repos wire the hook into
-  both events plus a pre-push checker hook in the same change that adds
-  `AGENTS.md`.
-
-### Fixed
-
-- Raised three dependency overrides that held patched releases back. `ws`
-  8.23.0 -> 8.23.4 clears four high-severity advisories
-  (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w,
-  GHSA-25qv-j4h4-x525) that fail the
-  `npm audit --audit-level=high --omit=dev` CI gate. `ws` is the only
-  production package affected. `tar` 8.0.2 -> 8.2.3 clears 13 advisories that
-  fail OSV-Scanner on `main`. `brace-expansion` 5.0.12 -> 5.1.6 meets the
-  floor that `minimatch` 11.0.31 declares.
-- Restored the pull request reviewers. `abuzucom/euler` and
-  `abuzucom/foucault` no longer resolve, so `quality-review-pr.yml` failed
-  at startup and `security-review-pr.yml` failed its `abuzucom/foucault`
-  checkout on every pull request since 2026-12-03. Both workflows now call
-  the persona wrappers (`euler-quality-review.yml`,
-  `foucault-security-review.yml`) in `abuzucom/agents-personas` v1.6.2, with
-  the `uses:` pin and `personas_ref` set to the same full commit SHA. The
-  trigger, the `OLLAMA_API_KEY` mapping, and the `site/data/**` exclusion
-  are unchanged.
-- Cleared the dependency findings that failed OSV-Scanner on `main` and the
-  `npm audit --audit-level=high --omit=dev` CI gate on every pull request.
-  `ws` is the only production package affected; the rest are dev-only.
-  Overrides: `ws` 8.21.1 -> 8.23.0 (GHSA-37g9-w4hg-h9qr, reached through
-  `@twurple/eventsub-ws`), `postcss-selector-parser` 7.1.6 -> 7.1.8
-  (GHSA-67xj-gfww-g738), and a new `tar` 8.0.2 pin (23 advisories; the 7.x
-  line has no fix for 21 of them). `tar` is reached only through
-  `@jazzer.js/fuzzer` -> `cmake-js`, whose range stops at 7.x. The fuzzer
-  loads its prebuilt binary, so `cmake-js` never calls `tar` here.
-  Dev dependencies: `eslint` 10.11.0 -> 10.15.0 and `typescript-eslint`
-  8.71.0 -> 8.73.0, the lowest releases that accept `minimatch` 11
-  (GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249). Lockfile only: `cross-spawn`
-  7.0.6 -> 7.1.2, `semver` 6.3.1 -> 6.3.2 and 7.8.5 -> 7.8.6, `vite`
-  8.3.3 -> 8.4.4. Verified: OSV-Scanner 2.8.1 and `npm audit` report no
-  findings; typecheck, lint, `lint:site`, `npm test` (684/684), build, and a
-  short fuzz run pass.
-
-- Resolved OpenSSF Scorecard supply chain and permissions findings: pinned
-  the `node:24-alpine` Docker base image to its multi-architecture digest in
-  both build and runtime stages, replaced unpinned `pip install` in the
-  `lint` workflow with `astral-sh/ruff-action` pinned by commit SHA, switched
-  `setup.sh` and `setup.bat` to `npm ci` to enforce lockfile integrity, and
-  scoped `actions: read` and `security-events: write` permissions strictly to
-  the scanner jobs in `osv-scanner.yml`.
-
-- The Docker OAuth flow (`docker compose run --service-ports ... authFlow.js`)
-  now receives the redirect. The callback listened on the container's loopback,
-  which Docker's published port does not reach. Compose now publishes the port
-  as `127.0.0.1:3000:3000`, so the callback stays host-local.
-- `!nowplaying` truncates its reply to Twitch's 500 code point limit instead of
-  failing on a long track title, and refuses redirects from the overlay server.
-  It reads at most 8 KiB of the `/state` response: a larger declared
-  `content-length` is refused before reading, and a body without one is
-  cancelled once it passes the limit.
-- `configureAccounts` (the `run.sh`/`run.bat` login prompt) validates each login
-  with the shared login rules, asks again on an invalid one, stores it
-  lowercased, and saves `config.yaml` atomically with its existing permissions.
-
-- `setup.sh` now warns when it cannot set `data/` to mode 700 (the directory
-  holds OAuth tokens), fails with a clear message when `.env` is unreadable,
-  and no longer hides `grep` errors on `.env`. `run.sh` no longer hides
-  `grep` errors on the token-check output. Before, each failure was silent
-  and setup could report "complete" with an unreadable `.env`.
-- Cleared all 7 `npm audit` advisories that failed CI's
-  `npm audit --audit-level=high` step: `brace-expansion` override 5.0.9 to 5.0.12,
-  `vitest` 4.1.10 to 4.1.11, and lockfile updates to js-yaml 4.3.2, colord
-  2.10.0, and fast-uri 3.1.8. The lockfile was regenerated with npm 11
-  because npm 10.9.7 crashes resolving vitest 4.1.11; `npm ci` on npm 10
-  installs it unchanged.
-- Failed plugin initialization now rolls back commands and event listeners
-  registered before the failure.
-- Shutdown now stops Twitch event ingress and drains command and event handlers
-  before plugin stores flush.
-- Loyalty journal rows, streak counters, and public loyalty balances are now
-  range-validated before dependent lookups, arithmetic, and aggregation.
-- Streak configuration now falls back on invalid runtime types and duplicate
-  command triggers instead of selecting unintended branches or partially loading.
-- OAuth authorization now rejects redirect URLs that its local HTTP callback
-  server cannot serve. Broadcaster configuration and resolved IDs remain paired.
-- Rewrote five ambiguous regular-expression paths in repository checkers and
-  hooks to keep malformed commit, documentation, command, and config input
-  processing linear.
-- `run.sh`/`run.bat` no longer hang after the bot OAuth tab is authorized
-  when more accounts (broadcasters) still need authorization. `npm run auth`'s
-  callback server used a bare `server.close()`, which waits forever for a
-  connection that connected without completing a request (e.g. a browser's
-  speculative preconnect to the local callback URL). The browser tab showed
-  "authorized", but `npm run auth`'s Node process never exited, so run.sh's
-  account loop never reached the next `MISSING BROADCASTER` line. Added
-  `src/core/httpServer.ts`'s `closeServer()`, which also calls
-  `closeAllConnections()`, and switched `src/tools/authFlow.ts` to use it;
-  `src/core/healthServer.ts` already worked around the same issue inline
-  and now shares the same helper.
-- `src/index.ts`'s fatal-startup handler now logs through the structured
-  logger instead of `console.error`, clearing a `no-console` lint warning;
-  the logger is created at module scope (it depends on no config that could
-  fail to load) so the handler can reach it. Scoped `no-console` off for
-  `src/tools/**` in `eslint.config.mjs`, since those CLI entrypoints use
-  console output as their actual interface (interactive prompts, or, for
-  `checkTokens.ts`, stdout that `run.sh`/`run.bat` parse line by line), not
-  application logging.
+## [0.12.0] (2027-01-01)
 
 ### Changed
+
+- Adopt `abuzucom/agents` v2.92.0. The set covers the policy, its copies,
+  the hooks, the checkers, the skills, the policy tests, and five workflows.
+  `docs/template-drift.md` lists the local differences.
+- Review pull requests with `abuzucom/agents-personas` v1.19.1. The foucault,
+  euler, and freeman reviews run on every pull request. The adorno, generay,
+  and havel reviews run on a label.
 
 - Bumped `stylelint` 18.0.0 -> 18.3.0 (dev-only) and removed the
   `postcss-selector-parser` 7.1.8 override. `stylelint` 18.3.0 requires
@@ -356,26 +188,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   empty-object default. Verified: typecheck, lint, `npm test` (572/572),
   `npm run build`, and `npm audit --audit-level=high` all clean.
 
-### Added
-
-- Added four GitHub code-scanning workflows, adapted from itsjustatank's
-  draft PRs (#63-#66) with fixes: `.github/workflows/ossar.yml` (OSSAR
-  static analysis), `.github/workflows/powershell.yml` (PSScriptAnalyzer),
-  `.github/workflows/osv-scanner.yml` (OSV-Scanner dependency
-  vulnerability scanning), and `.github/workflows/scorecard.yml` (OpenSSF
-  Scorecard). Fixes applied: added `persist-credentials: false` to the
-  two checkout steps that were missing it (Rule 11); SHA-pinned every
-  action that was still on a mutable tag (`actions/checkout`,
-  `github/ossar-action`, `github/codeql-action/upload-sarif`); bumped the
-  `google/osv-scanner-action` reusable-workflow pin from v1.7.1 to v2.5.0,
-  since v1.7.1's `scan-pr` job unconditionally failed (it called the
-  now-hard-deprecated `actions/upload-artifact@v3`); corrected the
-  `powershell.yml` header comment, which linked a repo name
-  (`microsoft/action-psscriptanalyzer`) different from the one the `uses:`
-  line actually references (`microsoft/psscriptanalyzer-action`).
-
-### Changed
-
 - Merged the 3 open dependabot PRs whose CI was green: `postcss` 8.5.21
   -> 8.5.26 (dev-only, via vite; also clears the pre-existing moderate
   `npm audit` finding GHSA-fxqj-rqcc-2cmp), `vitest` 3.2.7 -> 4.1.10. Also
@@ -417,8 +229,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `agents-md-compliance.yml`) to cover `hooks/`. Added a README "Claude Code
   hook example" section documenting it.
 
-### Changed
-
 - Synced `AGENTS.md` (and its tool-specific copies) with upstream
   `abuzucom/agents` through v1.7.0: four new non-negotiable rules (verify
   state before assuming workflow intent, `persist-credentials: false` on
@@ -442,76 +252,113 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   colons instead), since those now sit in a file `check_ascii.py` lints as
   blocking.
 
-### Fixed
-
-- `.github/dependabot.yml`: ignore `typescript` versions `>=6.1.0`. The
-  pinned `typescript-eslint@8.65.0` peer-depends on typescript 4.8.4
-  through 6.0.x; dependabot's PR #59 (5.9.3 -> 7.0.2, skipping the 6.x
-  line entirely) violated that range and failed every CI build/test job.
-- `.github/workflows/agents-md-compliance.yml`: the `branch-name` and
-  `commit-message` jobs now skip when `github.actor == 'dependabot[bot]'`.
-  Dependabot's branch names and commit subjects never match the
-  human-authored conventions those checks enforce, so every dependabot PR
-  failed them regardless of the dependency change's own merit.
-
-### Changed
-
 - Merged the 6 open dependabot PRs whose CI was green: `dotenv` 16.6.1 ->
   17.4.2, `pino` 9.14.0 -> 10.3.1, `@types/node` 22.20.1 -> 26.1.2, `tsx`
   4.23.0 -> 4.23.9, `actions/checkout` v4.3.1 -> v7.0.1 (all four
   workflows), and `actions/setup-node` v4.4.0 -> v7.0.0 (`ci.yml`). The
   `typescript` 7.0.2 bump (PR #59) is excluded; see Fixed above.
 
-### Security
-
-- Added `security.md` documenting the security architecture, defense posture,
-  threat model, operator responsibilities, and GitHub-based responsible
-  disclosure process.
-- Pin transitive dependency `nanoid` to 3.3.18 via `overrides`, clearing a
-  high-severity advisory (GHSA-2v37-7h3g-55p8: custom generators can loop
-  indefinitely when size is zero). Reached only through `vitest` ->
-  `vite` -> `postcss`, so it is a dev-only dependency and never shipped in
-  the bot, but it failed the `npm audit --audit-level=high` CI gate on
-  every branch.
-- Pin transitive dependency `brace-expansion` to 5.0.9 via `overrides`,
-  clearing a high-severity DoS advisory (GHSA-rgw5-rvv9-x895) that bypassed
-  the CVE-2026-14257 mitigation. Reached only through `eslint` ->
-  `minimatch`, so it is a dev-only dependency and never shipped in the bot,
-  but it failed the `npm audit --audit-level=high` CI gate on every branch.
-- Pin transitive dependency `ws` to 8.21.1 via `overrides`, fixing a
-  memory-exhaustion DoS (CVE-2026-62389) in `ws`'s WebSocket fragment
-  receiver. Pulled in through `@twurple/eventsub-ws`.
-- CI: `actions/checkout` steps now set `persist-credentials: false`, since
-  neither job pushes back to the repository.
-- CI: GitHub Actions are now pinned to full commit SHAs instead of mutable
-  tags, ensuring workflow immutability.
-- macOS service template no longer defaults to world-writable
-  `/Users/Shared`, where any local account could read the OAuth token store
-  under `data/`. It now uses a `CHANGE_ME` home-directory path and sets
-  `Umask` to 0077.
-- systemd unit runs confined: `NoNewPrivileges`, `ProtectSystem=strict`,
-  `ProtectHome=read-only`, `RestrictAddressFamilies`, and a `ReadWritePaths`
-  limited to the data directory.
-- Both service templates run `node dist/index.js` directly instead of
-  `npm start`, so editing a `package.json` script cannot change what the
-  service executes.
-- `streak` plugin: the streak database, its `.bak` snapshot, and the decision
-  journal are written owner-only (0600); they hold viewer logins and IDs.
-- `config.yaml` bot and broadcaster logins are validated against Twitch's
-  login charset, since `run.sh` passes them to `npm run auth`. The
-  `config.example.yaml` placeholders are still accepted so `run.sh` can
-  replace them interactively.
-- CI: added an `npm audit --audit-level=high` step so high/critical
-  dependency vulnerabilities fail the build instead of relying on manual
-  review.
-- Added `.github/dependabot.yml` for weekly automated `npm` and
-  `github-actions` update pull requests.
-- Added `test/atomicFile.test.ts`, direct coverage of `AtomicJsonFile`
-  (owner-only file permissions, `.bak` snapshotting, concurrent-write
-  safety, parent-directory auto-creation), previously exercised only
-  transitively through the `streak` and `funfact` store tests.
+- `plugins.enabled` in `config.yaml` is now optional: every discovered
+  plugin is enabled by default, so adding a new plugin no longer requires
+  editing `config.yaml` to turn it on. Use the new `plugins.disabled` list
+  to turn specific plugins off. Setting `plugins.enabled` explicitly still
+  works exactly as before (an allow-list restricted to just those names,
+  and `plugins.disabled` is ignored in that case).
+- Broadcaster authorization (`npm run auth -- --broadcaster <login>`) now
+  requests the `moderator:read:followers` and `moderator:manage:shoutouts`
+  scopes, needed by the follower lookup and native shoutouts. Existing
+  broadcaster tokens must be re-authorized once; the `checkTokens`
+  auto-repair flow detects the missing scopes and prompts the re-auth.
 
 ### Added
+
+- Added LLM pull request checkers from `abuzucom/euler` (code quality,
+  `QUALITY.md`) and `abuzucom/foucault` (security, `AUDIT.md` v3.3.14). Both
+  run after the AGENTS.md compliance workflow completes, post a fenced report
+  comment, and publish `quality-review` / `security-review` check runs that
+  fail on BLOCK or NEEDS-HUMAN verdicts. Both reviewers pin their upstream
+  revisions by full commit SHA, run default-branch code under `workflow_run`,
+  never execute pull request content, and skip fork pull requests without
+  secrets. Each review maps the `OLLAMA_API_KEY` repository secret to the
+  provider adapter.
+- Added `!hidestats` and `!showstats` to the `loyalty` plugin. A chatter hides
+  or shows their own name on the leaderboards; the broadcaster hides or shows
+  anyone with `@user`, and a name the broadcaster hides is locked so only the
+  broadcaster can show it again. A hidden name appears as `Hidden viewer` on
+  `!economy` and the public site, keeping rank and balance. The hidden set is
+  stored in `loyalty.json`; existing files load unchanged.
+- Added an optional read-only `commandPrefix` to `BotContext`, filled from
+  `chat.commandPrefix`. This is a backward-compatible plugin API addition, so
+  the version moves from 0.9.1 to 0.10.0.
+- Added `AUTH_LISTEN_HOST`, the IP address the one-time OAuth callback binds
+  (default `127.0.0.1`). `docker-compose.yml` sets it to `0.0.0.0` inside the
+  container.
+
+- Added a reviewed static GitHub Pages artifact for public fun facts, quotes,
+  and esports dollars leaderboard data. Added an allowlisted exporter, static
+  site validation, and a Pages deployment workflow for `ghost.clauf.org`.
+- Added `publish-site.sh` and `publish-site.bat` to export and validate a
+  reviewed public snapshot in one step before publishing.
+- Added a startup connectivity check that posts and deletes a short test
+  message in each configured channel, proving both the EventSub receive
+  path and the Helix chat-send path work before the bot reports itself
+  online. Failures raise `startup_reception_check_failed` /
+  `startup_send_check_failed` alerts without blocking startup. Requires
+  the bot account to hold the new `moderator:manage:chat_messages` scope;
+  `run.sh`/`run.bat` detect and fix a missing scope automatically, headless
+  deployments need `npm run auth -- --bot` once after upgrading.
+- Added coverage-guided fuzz testing with Jazzer.js. Seven fuzz targets
+  exercise untrusted input parsing: `config` (YAML/zod config parsing),
+  `commands` (chat message command matching), `funfact`, `quotes`,
+  `loyalty`, `streak`, and `announce`. Added `npm run fuzz` (short run)
+  and `npm run fuzz:long` (10-minute run), plus a separate GitHub Actions
+  `Fuzz` workflow that runs a short fuzz on every PR/push to `main` and
+  a long fuzz weekly on Sundays at 04:00 UTC. Targets import compiled
+  code from `dist/` and run through a matrix job; each target's corpus
+  is cached to make incremental runs faster.
+- Synced `AGENTS.md` conventions with `abuzucom/agents` v1.11.0. Added
+  `hooks/enforce_branch_name.py`, a Claude Code hook wired in
+  `.claude/settings.json` (and documented as opt-in in
+  `hooks/claude-code-settings.example.json`) serving two events:
+  `SessionStart` runs `scripts/check_branch_name.py` against the current
+  branch and, on a mismatch, injects a stop-and-rename warning into the
+  session's context; `PreToolUse` on the `Bash` matcher exits 2 (blocking)
+  on a `git commit` or `git push` while the branch name is
+  non-conforming, so a session that reads the warning and proceeds anyway
+  still cannot land the branch. `git branch -m` and read-only git commands
+  are never blocked. Added because a session-assigned branch name (e.g. a
+  harness-provided `claude/<slug>` branch) can conflict with this repo's
+  own `<type>/<kebab-description>` convention, and that conflict had
+  repeatedly gone unnoticed until CI failed on an already-opened PR; the
+  earlier `SessionStart`-only hook warned but did not block. Added
+  `tests/test_enforce_branch_name.py` (22 stdlib `unittest` tests, run via
+  `make agents-test`), covering both hook events, the rename escape hatch,
+  read-only commands, non-Bash tools, malformed/empty stdin, an absent
+  checker, and whether both settings files still register the hook per
+  event. Added a `make agents-test` target, a "Run tests" CI step in
+  `.github/workflows/agents-sync.yml`, and a `hook-tests` pre-commit hook
+  scoped to `hooks/`, `tests/`, `.claude/settings.json`, and
+  `scripts/check_branch_name.py`. Added two `AGENTS.md` paragraphs to the
+  Branch naming conventions section: a harness- or dispatcher-assigned
+  branch name is not an exception, and adopting repos wire the hook into
+  both events plus a pre-push checker hook in the same change that adds
+  `AGENTS.md`.
+
+- Added four GitHub code-scanning workflows, adapted from itsjustatank's
+  draft PRs (#63-#66) with fixes: `.github/workflows/ossar.yml` (OSSAR
+  static analysis), `.github/workflows/powershell.yml` (PSScriptAnalyzer),
+  `.github/workflows/osv-scanner.yml` (OSV-Scanner dependency
+  vulnerability scanning), and `.github/workflows/scorecard.yml` (OpenSSF
+  Scorecard). Fixes applied: added `persist-credentials: false` to the
+  two checkout steps that were missing it (Rule 11); SHA-pinned every
+  action that was still on a mutable tag (`actions/checkout`,
+  `github/ossar-action`, `github/codeql-action/upload-sarif`); bumped the
+  `google/osv-scanner-action` reusable-workflow pin from v1.7.1 to v2.5.0,
+  since v1.7.1's `scan-pr` job unconditionally failed (it called the
+  now-hard-deprecated `actions/upload-artifact@v3`); corrected the
+  `powershell.yml` header comment, which linked a repo name
+  (`microsoft/action-psscriptanalyzer`) different from the one the `uses:`
+  line actually references (`microsoft/psscriptanalyzer-action`).
 
 - `loyalty` plugin: on-disk schema v2. Adds per-viewer `grants` (idempotency
   keys for one-shot and time-bucketed bonuses), `spent`, and `redeemed`
@@ -630,6 +477,115 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Raised three dependency overrides that held patched releases back. `ws`
+  8.23.0 -> 8.23.4 clears four high-severity advisories
+  (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w,
+  GHSA-25qv-j4h4-x525) that fail the
+  `npm audit --audit-level=high --omit=dev` CI gate. `ws` is the only
+  production package affected. `tar` 8.0.2 -> 8.2.3 clears 13 advisories that
+  fail OSV-Scanner on `main`. `brace-expansion` 5.0.12 -> 5.1.6 meets the
+  floor that `minimatch` 11.0.31 declares.
+- Restored the pull request reviewers. `abuzucom/euler` and
+  `abuzucom/foucault` no longer resolve, so `quality-review-pr.yml` failed
+  at startup and `security-review-pr.yml` failed its `abuzucom/foucault`
+  checkout on every pull request since 2026-12-03. Both workflows now call
+  the persona wrappers (`euler-quality-review.yml`,
+  `foucault-security-review.yml`) in `abuzucom/agents-personas` v1.6.2, with
+  the `uses:` pin and `personas_ref` set to the same full commit SHA. The
+  trigger, the `OLLAMA_API_KEY` mapping, and the `site/data/**` exclusion
+  are unchanged.
+- Cleared the dependency findings that failed OSV-Scanner on `main` and the
+  `npm audit --audit-level=high --omit=dev` CI gate on every pull request.
+  `ws` is the only production package affected; the rest are dev-only.
+  Overrides: `ws` 8.21.1 -> 8.23.0 (GHSA-37g9-w4hg-h9qr, reached through
+  `@twurple/eventsub-ws`), `postcss-selector-parser` 7.1.6 -> 7.1.8
+  (GHSA-67xj-gfww-g738), and a new `tar` 8.0.2 pin (23 advisories; the 7.x
+  line has no fix for 21 of them). `tar` is reached only through
+  `@jazzer.js/fuzzer` -> `cmake-js`, whose range stops at 7.x. The fuzzer
+  loads its prebuilt binary, so `cmake-js` never calls `tar` here.
+  Dev dependencies: `eslint` 10.11.0 -> 10.15.0 and `typescript-eslint`
+  8.71.0 -> 8.73.0, the lowest releases that accept `minimatch` 11
+  (GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249). Lockfile only: `cross-spawn`
+  7.0.6 -> 7.1.2, `semver` 6.3.1 -> 6.3.2 and 7.8.5 -> 7.8.6, `vite`
+  8.3.3 -> 8.4.4. Verified: OSV-Scanner 2.8.1 and `npm audit` report no
+  findings; typecheck, lint, `lint:site`, `npm test` (684/684), build, and a
+  short fuzz run pass.
+
+- Resolved OpenSSF Scorecard supply chain and permissions findings: pinned
+  the `node:24-alpine` Docker base image to its multi-architecture digest in
+  both build and runtime stages, replaced unpinned `pip install` in the
+  `lint` workflow with `astral-sh/ruff-action` pinned by commit SHA, switched
+  `setup.sh` and `setup.bat` to `npm ci` to enforce lockfile integrity, and
+  scoped `actions: read` and `security-events: write` permissions strictly to
+  the scanner jobs in `osv-scanner.yml`.
+
+- The Docker OAuth flow (`docker compose run --service-ports ... authFlow.js`)
+  now receives the redirect. The callback listened on the container's loopback,
+  which Docker's published port does not reach. Compose now publishes the port
+  as `127.0.0.1:3000:3000`, so the callback stays host-local.
+- `!nowplaying` truncates its reply to Twitch's 500 code point limit instead of
+  failing on a long track title, and refuses redirects from the overlay server.
+  It reads at most 8 KiB of the `/state` response: a larger declared
+  `content-length` is refused before reading, and a body without one is
+  cancelled once it passes the limit.
+- `configureAccounts` (the `run.sh`/`run.bat` login prompt) validates each login
+  with the shared login rules, asks again on an invalid one, stores it
+  lowercased, and saves `config.yaml` atomically with its existing permissions.
+
+- `setup.sh` now warns when it cannot set `data/` to mode 700 (the directory
+  holds OAuth tokens), fails with a clear message when `.env` is unreadable,
+  and no longer hides `grep` errors on `.env`. `run.sh` no longer hides
+  `grep` errors on the token-check output. Before, each failure was silent
+  and setup could report "complete" with an unreadable `.env`.
+- Cleared all 7 `npm audit` advisories that failed CI's
+  `npm audit --audit-level=high` step: `brace-expansion` override 5.0.9 to 5.0.12,
+  `vitest` 4.1.10 to 4.1.11, and lockfile updates to js-yaml 4.3.2, colord
+  2.10.0, and fast-uri 3.1.8. The lockfile was regenerated with npm 11
+  because npm 10.9.7 crashes resolving vitest 4.1.11; `npm ci` on npm 10
+  installs it unchanged.
+- Failed plugin initialization now rolls back commands and event listeners
+  registered before the failure.
+- Shutdown now stops Twitch event ingress and drains command and event handlers
+  before plugin stores flush.
+- Loyalty journal rows, streak counters, and public loyalty balances are now
+  range-validated before dependent lookups, arithmetic, and aggregation.
+- Streak configuration now falls back on invalid runtime types and duplicate
+  command triggers instead of selecting unintended branches or partially loading.
+- OAuth authorization now rejects redirect URLs that its local HTTP callback
+  server cannot serve. Broadcaster configuration and resolved IDs remain paired.
+- Rewrote five ambiguous regular-expression paths in repository checkers and
+  hooks to keep malformed commit, documentation, command, and config input
+  processing linear.
+- `run.sh`/`run.bat` no longer hang after the bot OAuth tab is authorized
+  when more accounts (broadcasters) still need authorization. `npm run auth`'s
+  callback server used a bare `server.close()`, which waits forever for a
+  connection that connected without completing a request (e.g. a browser's
+  speculative preconnect to the local callback URL). The browser tab showed
+  "authorized", but `npm run auth`'s Node process never exited, so run.sh's
+  account loop never reached the next `MISSING BROADCASTER` line. Added
+  `src/core/httpServer.ts`'s `closeServer()`, which also calls
+  `closeAllConnections()`, and switched `src/tools/authFlow.ts` to use it;
+  `src/core/healthServer.ts` already worked around the same issue inline
+  and now shares the same helper.
+- `src/index.ts`'s fatal-startup handler now logs through the structured
+  logger instead of `console.error`, clearing a `no-console` lint warning;
+  the logger is created at module scope (it depends on no config that could
+  fail to load) so the handler can reach it. Scoped `no-console` off for
+  `src/tools/**` in `eslint.config.mjs`, since those CLI entrypoints use
+  console output as their actual interface (interactive prompts, or, for
+  `checkTokens.ts`, stdout that `run.sh`/`run.bat` parse line by line), not
+  application logging.
+
+- `.github/dependabot.yml`: ignore `typescript` versions `>=6.1.0`. The
+  pinned `typescript-eslint@8.65.0` peer-depends on typescript 4.8.4
+  through 6.0.x; dependabot's PR #59 (5.9.3 -> 7.0.2, skipping the 6.x
+  line entirely) violated that range and failed every CI build/test job.
+- `.github/workflows/agents-md-compliance.yml`: the `branch-name` and
+  `commit-message` jobs now skip when `github.actor == 'dependabot[bot]'`.
+  Dependabot's branch names and commit subjects never match the
+  human-authored conventions those checks enforce, so every dependabot PR
+  failed them regardless of the dependency change's own merit.
+
 - `loyalty` plugin: `streamOffline` no longer discards pending tick activity
   on an unverified offline. `event.verified === false` means Twitch
   verification failed and the channel may still be live; treating it as a
@@ -717,22 +673,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   wired end-to-end alongside `stream.online`, including startup/reconnect
   reconciliation.
 
-### Changed
-
-- `plugins.enabled` in `config.yaml` is now optional: every discovered
-  plugin is enabled by default, so adding a new plugin no longer requires
-  editing `config.yaml` to turn it on. Use the new `plugins.disabled` list
-  to turn specific plugins off. Setting `plugins.enabled` explicitly still
-  works exactly as before (an allow-list restricted to just those names,
-  and `plugins.disabled` is ignored in that case).
-- Broadcaster authorization (`npm run auth -- --broadcaster <login>`) now
-  requests the `moderator:read:followers` and `moderator:manage:shoutouts`
-  scopes, needed by the follower lookup and native shoutouts. Existing
-  broadcaster tokens must be re-authorized once; the `checkTokens`
-  auto-repair flow detects the missing scopes and prompts the re-auth.
-
-### Fixed
-
 - Token stores are now shape-validated on read; a corrupted or malformed
   store fails fast with guidance to re-run `npm run auth` instead of
   surfacing confusing twurple errors later.
@@ -760,6 +700,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Added `security.md` documenting the security architecture, defense posture,
+  threat model, operator responsibilities, and GitHub-based responsible
+  disclosure process.
+- Pin transitive dependency `nanoid` to 3.3.18 via `overrides`, clearing a
+  high-severity advisory (GHSA-2v37-7h3g-55p8: custom generators can loop
+  indefinitely when size is zero). Reached only through `vitest` ->
+  `vite` -> `postcss`, so it is a dev-only dependency and never shipped in
+  the bot, but it failed the `npm audit --audit-level=high` CI gate on
+  every branch.
+- Pin transitive dependency `brace-expansion` to 5.0.9 via `overrides`,
+  clearing a high-severity DoS advisory (GHSA-rgw5-rvv9-x895) that bypassed
+  the CVE-2026-14257 mitigation. Reached only through `eslint` ->
+  `minimatch`, so it is a dev-only dependency and never shipped in the bot,
+  but it failed the `npm audit --audit-level=high` CI gate on every branch.
+- Pin transitive dependency `ws` to 8.21.1 via `overrides`, fixing a
+  memory-exhaustion DoS (CVE-2026-62389) in `ws`'s WebSocket fragment
+  receiver. Pulled in through `@twurple/eventsub-ws`.
+- CI: `actions/checkout` steps now set `persist-credentials: false`, since
+  neither job pushes back to the repository.
+- CI: GitHub Actions are now pinned to full commit SHAs instead of mutable
+  tags, ensuring workflow immutability.
+- macOS service template no longer defaults to world-writable
+  macOS `Shared` user folder, where any local account could read the OAuth token store
+  under `data/`. It now uses a `CHANGE_ME` home-directory path and sets
+  `Umask` to 0077.
+- systemd unit runs confined: `NoNewPrivileges`, `ProtectSystem=strict`,
+  `ProtectHome=read-only`, `RestrictAddressFamilies`, and a `ReadWritePaths`
+  limited to the data directory.
+- Both service templates run `node dist/index.js` directly instead of
+  `npm start`, so editing a `package.json` script cannot change what the
+  service executes.
+- `streak` plugin: the streak database, its `.bak` snapshot, and the decision
+  journal are written owner-only (0600); they hold viewer logins and IDs.
+- `config.yaml` bot and broadcaster logins are validated against Twitch's
+  login charset, since `run.sh` passes them to `npm run auth`. The
+  `config.example.yaml` placeholders are still accepted so `run.sh` can
+  replace them interactively.
+- CI: added an `npm audit --audit-level=high` step so high/critical
+  dependency vulnerabilities fail the build instead of relying on manual
+  review.
+- Added `.github/dependabot.yml` for weekly automated `npm` and
+  `github-actions` update pull requests.
+- Added `test/atomicFile.test.ts`, direct coverage of `AtomicJsonFile`
+  (owner-only file permissions, `.bak` snapshotting, concurrent-write
+  safety, parent-directory auto-creation), previously exercised only
+  transitively through the `streak` and `funfact` store tests.
 - The bot no longer runs commands from its own chat messages. EventSub echoes
   the bot's messages back with its moderator badge, so a cheer message placed
   first by a custom announce template (for example `{message}`) could make the
@@ -781,11 +767,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.4.0] (2026-07-21)
 
+Merged versions: 0.3.1, 0.3.0, 0.2.1.
+
 ### Added
 
 - `streak` plugin: per-chatter `!checkin` cooldown (`checkinCooldownSeconds`,
   default 10). Repeat attempts inside the window are silently ignored so chat
   floods cannot hammer the persistence layer. Set `0` to disable.
+- `streak` plugin: check-ins now pool across every configured broadcaster by
+  default (`shareAcrossChannels`, default `true`). This is useful when multiple
+  channels belong to the same streamer. Set `shareAcrossChannels: false` to
+  keep channels fully independent as before.
+- `streak` plugin: check-ins are now anchored to when the current stream
+  actually started rather than the wall-clock moment of the check-in
+  (`streamSessionHours`, default 18), so a stream that runs past midnight no
+  longer splits a viewer's attendance across two different stream days.
 
 ### Changed
 
@@ -796,34 +792,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   full-file writes instead of one per check-in. Writes stay strictly
   serialized on a single chain and each uses a unique temp filename, so
   overlapping writes can never corrupt the data file.
-
-## [0.3.1] (2026-07-21)
-
-### Changed
-
 - Upgrade dev dependency `vitest` from 2.1.9 to 3.2.7, clearing all
   `npm audit` advisories in the vitest/vite/esbuild chain (dev-only;
   production audit was already clean).
 - Pin GitHub Actions in CI workflows to full commit SHAs instead of
   mutable tags.
-
-## [0.3.0] (2026-07-21)
-
-### Added
-
-- `streak` plugin: check-ins now pool across every configured broadcaster by
-  default (`shareAcrossChannels`, default `true`). This is useful when multiple
-  channels belong to the same streamer. Set `shareAcrossChannels: false` to
-  keep channels fully independent as before.
-- `streak` plugin: check-ins are now anchored to when the current stream
-  actually started rather than the wall-clock moment of the check-in
-  (`streamSessionHours`, default 18), so a stream that runs past midnight no
-  longer splits a viewer's attendance across two different stream days.
-
-## [0.2.1] (2026-07-21)
-
-### Changed
-
 - `streak` plugin: `!streakreset` is now broadcaster only (previously
   broadcaster or moderator). `!streakset` and `!streakopen` are unchanged.
 
@@ -839,7 +812,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   writes); day boundaries use a configurable IANA timezone.
 - `luxon` dependency for timezone-aware day-boundary handling.
 
-## [0.1.0]
+## [0.1.0] (2026-07-12)
 
 ### Added
 

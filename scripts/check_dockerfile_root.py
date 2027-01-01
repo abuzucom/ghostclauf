@@ -1,160 +1,279 @@
 #!/usr/bin/env python3
-"""Flag containers with no non-root user configured (Rule 12).
-
-A portable, path-generic checker: copy this file into any repo and point
-it at Dockerfiles, compose files, and Kubernetes manifests. Text/regex
-based, not a real Dockerfile or YAML parser, to stay stdlib-only like its
-sibling checkers.
-
-Dockerfiles: only the final build stage matters (build-time root is
-fine); it must carry a `USER` instruction that is not root/0. Compose:
-each service under `services:` must set `user:`. Kubernetes: any manifest
-defining `containers:` must set `runAsNonRoot: true` somewhere, checked
-file-wide rather than per container. The exact-string Rule 12 exception
-comment, `# runtime-root: this container <reason> (Rule 12 exception).`,
-allow-lists an already-approved root container. Blocking: exits 1 on any
-violation.
-"""
+"""Flag containers with no effective non-root user (Rule 12)."""
 import re
 import sys
 from pathlib import Path
 
+import yaml
+
+try:
+    from scripts._yaml_lines import (
+        exception_comment_lines, load_documents, mapping_line_numbers,
+        walk_mappings,
+    )
+except ModuleNotFoundError:
+    from _yaml_lines import (
+        exception_comment_lines, load_documents, mapping_line_numbers,
+        walk_mappings,
+    )
+
 FROM_STAGE = re.compile(r"^\s*FROM\s+\S+", re.IGNORECASE)
-USER_NONROOT = re.compile(r"^\s*USER\s+(?!root\b|0\b)\S+", re.IGNORECASE)
-RUN_AS_NON_ROOT = re.compile(r"runAsNonRoot:\s*true\b")
-EXCEPTION_PREFIX = re.compile(r"#\s*runtime-root:")
-EXCEPTION_SUFFIX = "(Rule 12 exception)."
+USER_INSTRUCTION = re.compile(r"^\s*USER\b(.*)$", re.IGNORECASE)
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z0-9_.-]+)\1")
+HEREDOC_MARKER_GROUP = 2
+CONTAINER_KEYS = ("containers", "initContainers", "ephemeralContainers")
+EXCEPTION_PREFIX = "# runtime-root: this container "
+EXCEPTION_SUFFIX = " (Rule 12 exception)."
 
 
-def _indent(line: str) -> int:
-    """Return the number of leading spaces on `line`."""
-    return len(line) - len(line.lstrip(" "))
+def _is_exception_comment(line: str) -> bool:
+    """Return whether a line has the exact Rule 12 exception form."""
+    stripped = line.strip()
+    if not stripped.startswith(EXCEPTION_PREFIX) or not stripped.endswith(
+        EXCEPTION_SUFFIX
+    ):
+        return False
+    reason = stripped[len(EXCEPTION_PREFIX):-len(EXCEPTION_SUFFIX)]
+    return bool(reason.strip())
 
 
-def _block(lines: list[str], start: int) -> list[str]:
-    """Return the lines belonging to the block introduced at `start`."""
-    indent = _indent(lines[start])
-    end = len(lines)
-    for index in range(start + 1, len(lines)):
-        if not lines[index].strip():
-            continue
-        if _indent(lines[index]) <= indent:
-            end = index
-            break
-    return lines[start:end]
-
-
-def _leading_comments(lines: list[str], start: int) -> list[str]:
-    """Return comment lines immediately above `start`, in original order."""
-    comments = []
-    index = start - 1
-    while index >= 0:
-        stripped = lines[index].strip()
-        if stripped.startswith("#") or not stripped:
-            comments.append(lines[index])
-            index -= 1
-            continue
-        break
-    return list(reversed(comments))
-
-
-def _has_exception(text: str) -> bool:
-    """Return True when one line contains an ordered Rule 12 exception."""
-    for line in text.splitlines():
-        prefix = EXCEPTION_PREFIX.search(line)
-        if prefix and line.find(EXCEPTION_SUFFIX, prefix.end()) >= 0:
-            return True
+def _is_root_user(value: object) -> bool:
+    """Return whether a runtime identity is root or invalid."""
+    if isinstance(value, bool):
+        return True
+    if isinstance(value, int):
+        return value <= 0
+    if not isinstance(value, str) or not value.strip():
+        return True
+    if "$" in value:
+        return True
+    principal = value.strip().split()[0].split(":", 1)[0].strip().lower()
+    if principal == "root":
+        return True
+    if principal.lstrip("+-").isdigit():
+        return int(principal) <= 0
     return False
 
 
-def _dockerfile_violations(text: str, path: str) -> list[str]:
-    """Check the final build stage for a non-root USER instruction."""
+def _has_mapping_exception(
+    lines: list[str], exception_lines: set[int], mapping: dict,
+) -> bool:
+    """Return whether a mapping carries an exact exception comment."""
+    return bool(
+        exception_lines & mapping_line_numbers(lines, mapping))
+
+
+def _docker_escape(lines: list[str]) -> str:
+    """Return the Dockerfile escape character from its parser directive."""
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            continue
+        match = re.fullmatch(
+            r"#\s*escape\s*=\s*([\\`])", stripped, re.IGNORECASE)
+        return match.group(1) if match else "\\"
+    return "\\"
+
+
+def _skip_heredocs(lines: list[str], index: int, logical: str) -> int:
+    """Return the first line after every heredoc body in one instruction."""
+    instruction = logical.lstrip().split(None, 1)[0].upper() if logical.strip() else ""
+    matches = list(HEREDOC.finditer(logical)) if instruction in (
+        "RUN", "COPY", "ADD") else []
+    for delimiter in matches:
+        index = _heredoc_end(
+            lines, index, delimiter.group(HEREDOC_MARKER_GROUP),
+            "<<-" in delimiter.group(0))
+    return index
+
+
+def _heredoc_end(lines: list[str], index: int, marker: str, strip_tabs: bool) -> int:
+    """Return the line index after the heredoc terminator `marker`."""
+    while index < len(lines):
+        candidate = lines[index].lstrip("\t") if strip_tabs else lines[index]
+        index += 1
+        if candidate == marker:
+            return index
+    raise ValueError("unterminated Dockerfile heredoc")
+
+
+def _docker_instructions(text: str) -> list[tuple[int, str]]:
+    """Return logical Dockerfile instructions outside heredoc bodies."""
     lines = text.splitlines()
-    starts = [index for index, line in enumerate(lines) if FROM_STAGE.match(line)]
-    stage = lines[starts[-1]:] if starts else lines
-    stage_text = "\n".join(stage)
-    if any(USER_NONROOT.match(line) for line in stage):
+    escape = _docker_escape(lines)
+    instructions = []
+    index = 0
+    while index < len(lines):
+        start = index
+        logical = lines[index]
+        while logical.rstrip().endswith(escape) and index + 1 < len(lines):
+            logical = logical.rstrip()[:-1] + " " + lines[index + 1].lstrip()
+            index += 1
+        instructions.append((start, logical))
+        index = _skip_heredocs(lines, index + 1, logical)
+    return instructions
+
+
+def _dockerfile_violations(text: str, path: str) -> list[str]:
+    """Check the last USER instruction in the final build stage."""
+    instructions = _docker_instructions(text)
+    starts = [
+        index for index, (_, line) in enumerate(instructions)
+        if FROM_STAGE.match(line)
+    ]
+    stage = instructions[starts[-1]:] if starts else instructions
+    users = [
+        match.group(1).split(" #", 1)[0].strip()
+        for _, line in stage
+        if (match := USER_INSTRUCTION.match(line))
+    ]
+    if users and not _is_root_user(users[-1]):
         return []
-    if _has_exception(stage_text):
+    if any(_is_exception_comment(line) for _, line in stage):
         return []
     return [f"{path}: final build stage has no non-root USER (Rule 12)"]
 
 
-def _compose_violations(text: str, path: str) -> list[str]:
-    """Check every service under `services:` for a `user:` key."""
-    lines = text.splitlines()
+def _compose_violations(
+    documents: list[object], lines: list[str], exception_lines: set[int], path: str
+) -> list[str]:
+    """Check every Compose service user value."""
     violations = []
-    for number, line in enumerate(lines):
-        if line.strip() != "services:":
+    for document in documents:
+        if not isinstance(document, dict) or "services" not in document:
             continue
-        services_indent = _indent(line)
-        service_indent = None
-        for index in range(number + 1, len(lines)):
-            if not lines[index].strip():
-                continue
-            indent = _indent(lines[index])
-            if indent <= services_indent:
-                break
-            if service_indent is None:
-                service_indent = indent
-            if indent != service_indent:
-                continue
-            block_lines = _leading_comments(lines, index) + _block(lines, index)
-            block = "\n".join(block_lines)
-            if re.search(r"^\s*user:\s*\S", block, re.MULTILINE):
-                continue
-            if _has_exception(block):
-                continue
-            name = lines[index].strip().rstrip(":")
-            violations.append(
-                f"{path}:{index + 1}: service '{name}' has no non-root user (Rule 12)"
+        services = document.get("services")
+        if not isinstance(services, dict):
+            violations.append(f"{path}: services must be a mapping (Rule 12)")
+            continue
+        for name, service in services.items():
+            exception = isinstance(service, dict) and _has_mapping_exception(
+                lines, exception_lines, service
             )
-        break
+            user = service.get("user") if isinstance(service, dict) else None
+            if exception or (user is not None and not _is_root_user(user)):
+                continue
+            line = getattr(service, "line", getattr(services, "line", 0)) + 1
+            violations.append(
+                f"{path}:{line}: service '{name}' has no non-root user (Rule 12)"
+            )
     return violations
 
 
-def _k8s_violations(text: str, path: str) -> list[str]:
-    """Check a manifest defining `containers:` for a file-wide runAsNonRoot."""
-    if "containers:" not in text:
-        return []
-    if RUN_AS_NON_ROOT.search(text) or _has_exception(text):
-        return []
-    return [f"{path}: containers with no runAsNonRoot: true (Rule 12)"]
+def _effective_security_value(container: dict, pod: dict, key: str) -> object:
+    """Return a container security value with pod-level inheritance."""
+    container_context = container.get("securityContext")
+    pod_context = pod.get("securityContext")
+    if isinstance(container_context, dict) and key in container_context:
+        return container_context[key]
+    if isinstance(pod_context, dict):
+        return pod_context.get(key)
+    return None
+
+
+def _container_violation(
+    container: object,
+    pod: dict,
+    kind: str,
+    index: int,
+    lines: list[str],
+    exception_lines: set[int],
+    path: str,
+) -> str | None:
+    """Return a violation for one Kubernetes container."""
+    if not isinstance(container, dict):
+        return f"{path}: {kind}[{index}] is not a container mapping (Rule 12)"
+    if _has_mapping_exception(lines, exception_lines, container):
+        return None
+    non_root = _effective_security_value(container, pod, "runAsNonRoot")
+    run_as_user = _effective_security_value(container, pod, "runAsUser")
+    valid_user = run_as_user is None or (
+        type(run_as_user) is int and run_as_user > 0
+    )
+    if non_root is True and valid_user:
+        return None
+    name = container.get("name", f"{kind}[{index}]")
+    line = getattr(container, "line", 0) + 1
+    return f"{path}:{line}: container '{name}' is not non-root (Rule 12)"
+
+
+def _k8s_violations(
+    documents: list[object], lines: list[str], exception_lines: set[int], path: str
+) -> list[str]:
+    """Check every standard Kubernetes container list independently."""
+    violations = []
+    kubernetes_documents = [
+        document for document in documents
+        if isinstance(document, dict)
+        and isinstance(document.get("apiVersion"), str)
+        and isinstance(document.get("kind"), str)
+    ]
+    for pod in walk_mappings(kubernetes_documents):
+        for kind in CONTAINER_KEYS:
+            if kind not in pod:
+                continue
+            containers = pod[kind]
+            if not isinstance(containers, list):
+                violations.append(f"{path}: {kind} must be a list (Rule 12)")
+                continue
+            for index, container in enumerate(containers):
+                violation = _container_violation(
+                    container, pod, kind, index, lines, exception_lines, path
+                )
+                if violation is not None:
+                    violations.append(violation)
+    return violations
 
 
 def find_violations(text: str, path: str) -> list[str]:
-    """Dispatch to the Dockerfile, compose, or Kubernetes check by filename."""
+    """Dispatch by filename and contain all YAML parser failures."""
     name = Path(path).name.lower()
-    if name == "dockerfile" or name.startswith(("dockerfile.", "dockerfile-")):
-        return _dockerfile_violations(text, path)
-    if name.endswith((".yml", ".yaml")) and name.startswith(("docker-compose", "compose")):
-        return _compose_violations(text, path)
-    if name.endswith((".yml", ".yaml")):
-        return _k8s_violations(text, path)
-    return []
+    if name in ("dockerfile", "containerfile") or name.startswith(
+        ("dockerfile.", "dockerfile-", "containerfile.", "containerfile-")
+    ):
+        try:
+            return _dockerfile_violations(text, path)
+        except ValueError:
+            return [f"{path}: malformed Dockerfile cannot be checked (Rule 12)"]
+    if not name.endswith((".yml", ".yaml")):
+        return []
+    try:
+        documents = load_documents(text)
+        exception_lines = exception_comment_lines(text, _is_exception_comment)
+    except yaml.YAMLError:
+        return [f"{path}: malformed YAML cannot be checked (Rule 12)"]
+    lines = text.splitlines()
+    if name.startswith(("docker-compose", "compose")):
+        return _compose_violations(documents, lines, exception_lines, path)
+    return _k8s_violations(documents, lines, exception_lines, path)
 
 
 def main() -> int:
-    """Check each given file. Return 0 when all are clean, 1 otherwise."""
+    """Check each file. Return 0 when all are clean."""
     paths = sys.argv[1:]
     if not paths:
         print("usage: check_dockerfile_root.py FILE [FILE ...]", file=sys.stderr)
         return 1
-
-    all_violations = []
+    violations = []
     for path in paths:
         text = Path(path).read_text(encoding="utf-8")
-        all_violations.extend(find_violations(text, path))
-
-    if all_violations:
-        for message in all_violations:
-            print(message, file=sys.stderr)
-        print(
-            "fix: set a non-root user, or add the Rule 12 exception comment",
-            file=sys.stderr,
-        )
-        return 1
-    return 0
+        try:
+            violations.extend(find_violations(text, path))
+        except Exception as error:
+            # Top-level boundary: fail closed and name a checker defect as one.
+            print(f"error: {path}: internal checker failure "
+                  f"({type(error).__name__}). Recovery: report the file and "
+                  "command to the repository maintainers.", file=sys.stderr)
+            return 1
+    if not violations:
+        return 0
+    for message in violations:
+        print(message, file=sys.stderr)
+    print(
+        "fix: set a non-root user, or add the Rule 12 exception comment",
+        file=sys.stderr,
+    )
+    return 1
 
 
 if __name__ == "__main__":
