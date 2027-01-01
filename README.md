@@ -819,6 +819,11 @@ self-narration, or historical narration. To use it, copy it to
 `plan/HANDOFF.md`, fill in Status/Next/Blocked, and delete the
 instructional comment.
 
+## Roadmap
+
+The roadmap lives in GitHub issues. The [task index](https://github.com/abuzucom/ghostclauf/issues/184) shows
+which tasks can start now.
+
 ## Contributing guide example
 
 `CONTRIBUTING.md.example` is a contribution-guide template for human

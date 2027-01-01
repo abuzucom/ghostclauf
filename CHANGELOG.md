@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add a Roadmap section to the README. It links the task index in the GitHub
+  issues.
 - Added LLM pull request checkers from `abuzucom/euler` (code quality,
   `QUALITY.md`) and `abuzucom/foucault` (security, `AUDIT.md` v3.3.14). Both
   run after the AGENTS.md compliance workflow completes, post a fenced report
