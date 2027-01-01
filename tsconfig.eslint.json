@@ -6,7 +6,8 @@
         "fuzz",
         "scripts/run-fuzz.js",
         "scripts/check-node-version.js",
-        "eslint.config.mjs"
+        "eslint.config.mjs",
+        "vitest.config.mjs"
     ],
     "exclude": ["dist", "node_modules"],
     "compilerOptions": {

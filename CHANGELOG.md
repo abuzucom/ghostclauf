@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Review pull requests with `abuzucom/agents-personas` v1.19.1. The foucault,
   euler, and freeman reviews run on every pull request. The adorno, generay,
   and havel reviews run on a label.
+- Keep ESLint, Prettier, Ruff, and Vitest off the files from
+  `abuzucom/agents`. Remove the quotes around two action references in
+  `osv-scanner.yml`.
 
 - Bumped `stylelint` 18.0.0 -> 18.3.0 (dev-only) and removed the
   `postcss-selector-parser` 7.1.8 override. `stylelint` 18.3.0 requires

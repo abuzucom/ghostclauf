@@ -2,3 +2,36 @@ dist/
 node_modules/
 test/fixtures/
 site/
+
+# Files from abuzucom/agents and abuzucom/agents-personas. They keep the
+# formatting of their source.
+integrations/pi/
+.agents/
+.claude/settings.json
+.claude/skills/
+.codex/hooks.json
+.compliance-tree-exemptions.json
+.gemini/settings.json
+.github/copilot-instructions.md
+.github/workflows/agents-compliance.yml
+.github/workflows/agents-md-compliance.yml
+.github/workflows/gate-integrity.yml
+.github/workflows/immutable-conflict-check.yml
+.github/workflows/persona-review-labels.yml
+.github/workflows/quality-review-pr.yml
+.github/workflows/security-review-pr.yml
+.github/workflows/sync-check.yml
+.pi/settings.json
+.pre-commit-config.yaml
+AGENTS.md
+CLAUDE.md
+CONVENTIONS.md
+docs/agent-policy/
+docs/enforcement-matrix.md
+docs/gate-internals.md
+GEMINI.md
+hook-coverage-baseline.json
+hooks/claude-code-settings.example.json
+shared-files.json
+skills/
+tests/fixtures/web_flow/github_payload.json
