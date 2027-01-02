@@ -31,6 +31,8 @@ its copies, `scripts/`, `hooks/`, `skills/`, `tests/`, `broker/`,
   the local entries after the template entries.
 - `scripts/prose_policy.py` holds two bounded whitespace patterns. The
   template patterns take 46 seconds on a line of 60,000 spaces.
+- `tests/test_scan_and_hash_wiring.py` counts six checker installs. The
+  platform smoke jobs in `ci.yml` add one to the five of the template.
 - `hook-coverage-baseline.json` is the template file. The tool refuses to
   write a baseline as root.
 - The review callers pin `abuzucom/agents-personas` v1.19.1 at

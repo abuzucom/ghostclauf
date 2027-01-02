@@ -12,7 +12,7 @@ LOCAL_INSTALL = "python -m pip install --requirement requirements-checkers.txt"
 # PyYAML 6.0.3 publishes cp314 wheels for every runner. A newer Python has
 # none, and its sdist build would run an unhashed build backend.
 PINNED_PYTHON = "python-version: '3.14'"
-CHECKER_INSTALL_COUNT = 5
+CHECKER_INSTALL_COUNT = 6
 SYNC_CHECK_INSTALL_COUNT = 3
 
 
