@@ -1,100 +1,64 @@
 # Contributing
 
-<!-- Per-repo. Fill in the install/test/lint commands below. Rename to
-     CONTRIBUTING.md (drop .example). Delete this comment before
-     committing a filled copy. -->
+<!-- Repository setup
+Complete the install command below.
+Complete the test command below.
+Complete the lint command below.
+Rename this file to CONTRIBUTING.md.
+Drop .example from the file name.
+Delete this comment before committing a completed copy.
+-->
 
 ## Development Setup
 
-1. Clone the repository.
-2. Install dependencies: `npm install`
-3. Run the test suite: `npm test`
+- Install dependencies with `<install command>`.
+- Run the test suite with `<test command>`.
+- Run lint checks with `<lint command>`.
 
 ## Conventions
 
-- Branch names: `<type>/<kebab-description>` (feat, fix, chore, docs,
-  test).
-- Commit subjects: `type: description`, imperative mood, 50 characters
-  max, no trailing period.
-- Name functions with verb-noun pairs (`normalizeUserEmails`, not
-  `process`). Provide a return type annotation.
-- Name variables for role (`activeUserRecords`, not `d`).
-- Comment the why. Document the reasoning; the code shows the
-  execution. Do not reference removed code or what changed; git history
-  covers that.
+- Name branches `<type>/<kebab-description>`. Use feat, fix, chore, docs, or
+  test as the type.
+- Write commit subjects in `type: description` form. Use imperative mood.
+  Limit subjects to 50 characters. Omit the trailing period.
 
-## Security and Review
+## Safety
 
-- Never build SQL, shell commands, or evaluated code from untrusted
-  input. Use parameterized queries and array-based subprocess calls.
-- Get review before destructive changes (dropping tables, deleting
-  data) and before adding a new dependency (name, version, purpose).
-- Never weaken, skip, or delete a test to force a pass. If a test looks
-  wrong, raise it in the pull request instead.
-- Keep public APIs backward compatible: accept both old and new
-  parameter names on a rename, add new parameters as optional, never
-  reorder or remove existing positional parameters.
-- Never use MD5 or SHA-1 for passwords, tokens, signatures, or session
-  IDs. Use bcrypt, scrypt, or Argon2 for passwords, SHA-256 or SHA-3
-  elsewhere.
-- Never commit secrets, API keys, or credentials. Use environment
-  variables or a secret manager.
-- Set `persist-credentials: false` on `actions/checkout` steps in
-  GitHub Actions workflows unless the job needs the credential
-  afterward.
-- Docker containers run as non-root by default.
-- Never rewrite pushed history on a shared branch. Add new commits
-  instead of force-pushing, rebasing, or amending published commits.
+- Use parameterized queries for untrusted input.
+- Run subprocesses with argument arrays. Disable shell interpretation.
+- Obtain explicit approval before destructive changes.
+- Never weaken a test to force a pass. Never skip a test to force a pass.
+  Do not delete a test to force a pass. Stop after suspecting a test defect. Ask
+  a maintainer before changing the test.
+- Keep public APIs backward compatible.
+- Never commit secrets, credentials, or private user data.
+- Use SHA-256 or SHA-3 for general hashing.
+- Use bcrypt, scrypt, or Argon2 with a salt and work factor for passwords.
+- Run containers under a non-root runtime account.
+- Set `actions/checkout` `persist-credentials: false` unless the job needs the
+  checked-out credential afterward. Valid needs include pushes. Valid needs
+  include Git credential helper access. Valid needs include private submodule
+  fetches. Valid needs include private LFS object fetches. Document each
+  exception with
+  `# persist-credentials: true: this job <reason> (Rule 11 exception).`
+- Add commits instead of rewriting shared branch history.
 
-## Code Quality
+## Dependencies
 
-- Check preconditions and validate ranges before use.
-- Test for zero before division.
-- Avoid nested quantifiers in regular expressions; use atomic groups or
-  simpler expressions.
-- Never modify a collection while iterating over it.
-- Bound recursion with depth limits or visited sets.
-- Never log passwords, tokens, or personal data.
-- Validate that paths built from untrusted input resolve within the
-  target directory.
-- Make scripts and migrations safe to re-run.
-- Guard shared mutable state with locks or thread-safe structures;
-  prefer immutable data and message passing.
-- Join, await, or supervise every thread and async task so unhandled
-  exceptions surface.
-- Keep a consistent lock order to prevent deadlocks, or use a single
-  lock.
-- Extract nested loops into a helper and return from it, instead of
-  breaking out of nested loops.
-- Move constant work out of loops, cache compiled regular expressions,
-  and use hash lookups over nested iteration.
-- Split classes that mix concerns, for example database, transport, and
-  UI.
-- Never leave a catch block empty. Log context, surface feedback, or
-  re-raise.
-- Extract magic numbers into named constants.
-- Extract repeated sequences into helpers instead of duplicating them.
-- Do not leave `TODO`, `FIXME`, or stubbed code in a change. Raise
-  incomplete work in the pull request instead.
+- Before changing a dependency, propose the name and pinned version. State the
+  purpose. List alternatives. Obtain maintainer approval.
+- Pin approved dependencies to exact versions.
 
-## Workflow
-
-- Run the project's lint command and fix all errors before opening a
-  pull request.
-- Never silence a linter or type checker to force a pass; fix the
-  cause.
-- Update README for substantial changes and CHANGELOG for all changes,
-  following Semantic Versioning.
-
-## Making a Change
+## Change Workflow
 
 1. Create a branch following the naming convention above.
-2. Make your change. Add or update tests as appropriate.
-3. Run the lint command: `npm run lint`
-4. Commit following the subject convention above.
-5. Open a pull request.
-
-## Reporting Bugs
-
-Open an issue with steps to reproduce, expected behavior, and actual
-behavior.
+2. Add a test that exercises the real behavior. Run the test. Confirm the
+   expected failure.
+3. Implement the smallest change that makes the new test pass.
+4. Run `<test command>`. Run `<lint command>`. Fix failures without suppressing
+   checks.
+5. Update README for substantial changes. Update CHANGELOG for all changes.
+   Follow Semantic Versioning.
+6. Commit using the subject convention above.
+7. Open every pull request as a draft. Describe the change. Describe the risks.
+   Include verification results.

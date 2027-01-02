@@ -51,7 +51,7 @@ assert module.find_violations([commit])
         const script = `${importModule}
 module = load("check_hedging", "scripts/check_hedging.py")
 module.find_violations(" " * 60000, "AGENTS.md")
-assert module.tutorial_start("  // First, validate input")
+assert any("tutorial" in finding for finding in module.find_violations("  // First, validate input", "AGENTS.md"))
 `;
         await expect(runPython(script)).resolves.toBeUndefined();
     });
@@ -59,9 +59,9 @@ assert module.tutorial_start("  // First, validate input")
     it('checks long malformed short flags in bounded time', async () => {
         const script = `${importModule}
 module = load("block_destructive_bash", "hooks/block_destructive_bash.py")
-module.find_reason("rm -" + "r" * 60000 + "!")
-assert module.find_reason("rm -rf /")
-assert not module.find_reason("rm -rrrr!")
+module.classify("rm -" + "r" * 60000 + "!")
+assert module.classify("rm -rf /")[0] == "deny"
+assert module.classify("rm -rrrr!")[0] != "deny"
 `;
         await expect(runPython(script)).resolves.toBeUndefined();
     });

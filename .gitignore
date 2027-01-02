@@ -21,3 +21,9 @@ corpus/
 .DS_Store
 .vscode/
 .idea/
+
+# Local zones of the agents gate set. They never belong in commits.
+.gate-staging/
+.comment-drafts/
+.scratch/
+.worktrees/

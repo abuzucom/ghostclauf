@@ -1,93 +1,21 @@
-name: AGENTS.md compliance
+name: AGENTS.md Compliance
 
 on:
-    push:
-        branches:
-            - main
-    pull_request:
-        branches:
-            - main
-        types:
-            - opened
-            - synchronize
-            - reopened
-            - ready_for_review
+  pull_request:
+    # No branch filter. A filter cannot read hooks/primary-branch.txt. Gate
+    # integrity rejects a base outside the stable set.
+    # The reusable pr-checks job runs on drafts. ready_for_review reruns it
+    # when a draft pull request becomes ready. A base change or a body edit
+    # fires edited.
+    types: [opened, synchronize, reopened, ready_for_review, edited]
 
 concurrency:
-    group: ${{ github.workflow }}-${{ github.ref }}
-    cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
-    contents: read
+  contents: read
 
 jobs:
-    banned-agents:
-        if: github.event_name == 'pull_request'
-        runs-on: ubuntu-latest
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-                  fetch-depth: 0
-            - name: Check banned-agent authorship
-              run: |
-                  python3 scripts/check_banned_agents.py \
-                    --base "origin/${{ github.event.pull_request.base.ref }}" \
-                    --head "${{ github.event.pull_request.head.sha }}"
-
-    branch-name:
-        # dependabot's branch names (dependabot/npm_and_yarn/...) never match
-        # the human <type>/<kebab-description> convention; skip rather than
-        # fail bot PRs on a check they cannot satisfy.
-        if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
-        runs-on: ubuntu-latest
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-            - name: Check branch name
-              run: python3 scripts/check_branch_name.py
-
-    commit-message:
-        # dependabot's generated subjects (chore(deps): bump x from a to b)
-        # never match the type: description convention; skip rather than
-        # fail bot PRs on a check they cannot satisfy.
-        if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
-        runs-on: ubuntu-latest
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-                  fetch-depth: 0
-            - name: Check commit messages
-              run: |
-                  python3 scripts/check_commit_message.py \
-                    --base "origin/${{ github.event.pull_request.base.ref }}" \
-                    --head "${{ github.event.pull_request.head.sha }}"
-
-    static-checks:
-        runs-on: ubuntu-latest
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-            - name: Check persist-credentials on checkout steps
-              run: python3 scripts/check_persist_credentials.py .github/workflows/*.yml
-            - name: Check for unjustified MD5/SHA-1
-              run: |
-                  mapfile -t source_files < <(find src test scripts hooks -name '*.ts' -o -name '*.py')
-                  python3 scripts/check_weak_hashing.py "${source_files[@]}"
-            - name: Check for non-root containers
-              run: python3 scripts/check_dockerfile_root.py Dockerfile docker-compose.yml
-            - name: Check for likely secrets
-              run: |
-                  mapfile -t source_files < <(find src test scripts hooks -name '*.ts' -o -name '*.py')
-                  python3 scripts/check_secrets_heuristic.py \
-                    "${source_files[@]}" \
-                    .github/workflows/*.yml .pre-commit-config.yaml Makefile \
-                    Dockerfile docker-compose.yml
-            - name: Check documentation style
-              run: |
-                  python3 scripts/check_ascii.py README.md CHANGELOG.md security.md
-                  python3 scripts/check_us_spelling.py README.md CHANGELOG.md security.md
-                  python3 scripts/check_english_only.py README.md CHANGELOG.md security.md
+  compliance:
+    uses: ./.github/workflows/agents-compliance.yml

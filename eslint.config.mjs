@@ -60,6 +60,6 @@ export default tseslint.config(
         },
     },
     {
-        ignores: ['dist/', 'node_modules/', 'site/', 'test/fixtures/'],
+        ignores: ['dist/', 'node_modules/', 'site/', 'test/fixtures/', 'integrations/pi/'],
     },
 );
