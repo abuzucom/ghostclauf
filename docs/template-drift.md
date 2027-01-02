@@ -29,6 +29,8 @@ its copies, `scripts/`, `hooks/`, `skills/`, `tests/`, `broker/`,
   the prose files of this repository.
 - `.gitattributes`, `.claudeignore`, `.editorconfig`, and `.gitignore` hold
   the local entries after the template entries.
+- `scripts/prose_policy.py` holds two bounded whitespace patterns. The
+  template patterns take 46 seconds on a line of 60,000 spaces.
 - `hook-coverage-baseline.json` is the template file. The tool refuses to
   write a baseline as root.
 - The review callers pin `abuzucom/agents-personas` v1.19.1 at

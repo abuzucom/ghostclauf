@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep ESLint, Prettier, Ruff, and Vitest off the files from
   `abuzucom/agents`. Remove the quotes around two action references in
   `osv-scanner.yml`.
+- Use `USERNAME` as the placeholder in the launchd file. The local path gate
+  accepts that name.
+- Match two whitespace patterns in `scripts/prose_policy.py` in bounded
+  time.
+- Update `test/regexSafety.test.ts` for the current checker functions.
 
 - Bumped `stylelint` 18.0.0 -> 18.3.0 (dev-only) and removed the
   `postcss-selector-parser` 7.1.8 override. `stylelint` 18.3.0 requires

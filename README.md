@@ -606,7 +606,7 @@ editing a `package.json` script cannot change what the service executes.
     `NoNewPrivileges`, and can only write `ReadWritePaths`. If you move
     `WorkingDirectory` under `$HOME`, drop `ProtectHome` and repoint
     `ReadWritePaths`, or the bot cannot persist its OAuth tokens.
-- **macOS (launchd):** Copy `scripts/com.ghostclauf.bot.plist` to `~/Library/LaunchAgents/com.ghostclauf.bot.plist`, replace every `CHANGE_ME` with your short user name, then load it:
+- **macOS (launchd):** Copy `scripts/com.ghostclauf.bot.plist` to `~/Library/LaunchAgents/com.ghostclauf.bot.plist`, replace every `USERNAME` with your short user name, then load it:
     ```bash
     launchctl load ~/Library/LaunchAgents/com.ghostclauf.bot.plist
     ```
