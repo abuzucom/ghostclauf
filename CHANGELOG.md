@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Install PyYAML in the platform smoke jobs. The regex safety test loads a
+  checker that imports it.
 - Adopt `abuzucom/agents` v2.92.0. The set covers the policy, its copies,
   the hooks, the checkers, the skills, the policy tests, and five workflows.
   `docs/template-drift.md` lists the local differences.
